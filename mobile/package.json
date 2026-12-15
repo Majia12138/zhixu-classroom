@@ -1,0 +1,25 @@
+{
+  "name": "zhixu-mobile",
+  "private": true,
+  "scripts": {
+    "build": "uni build -p h5",
+    "dev": "uni -p h5"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-5030920261208003",
+    "@dcloudio/uni-components": "3.0.0-5030920261208003",
+    "@dcloudio/uni-h5": "3.0.0-5030920261208003",
+    "@dcloudio/uni-ui": "^1.5.7",
+    "vue": "3.4.21",
+    "vue-i18n": "9.14.5"
+  },
+  "devDependencies": {
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208003",
+    "@dcloudio/uni-cli-shared": "3.0.0-5030920261208003",
+    "@dcloudio/uni-stacktracey": "3.0.0-5030920261208003",
+    "@vue/compiler-sfc": "3.4.21",
+    "vite": "5.2.8",
+    "sass": "1.77.8",
+    "typescript": "~5.4.5"
+  }
+}

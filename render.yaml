@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: zhixu-classroom
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    # 平台反向代理终止 TLS，必须信任 X-Forwarded-Proto，否则 Origin 校验会把登录 POST 判为跨站提交
+    startCommand: uvicorn server.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    envVars:
+      - key: DEMO
+        value: "1"
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: PYTHONUNBUFFERED
+        value: "1"

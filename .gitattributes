@@ -1,0 +1,9 @@
+* text=auto
+*.cmd text eol=crlf
+*.py text eol=lf
+*.vue text eol=lf
+*.ts text eol=lf
+*.css text eol=lf
+*.svg text eol=lf
+web/dist/** linguist-generated=true
+mobile/dist/** linguist-generated=true

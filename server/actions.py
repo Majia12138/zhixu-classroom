@@ -148,6 +148,18 @@ def write(db,g,user,op,p):
         require(not db.query(Lesson).filter_by(cid=g.id,closed=None).first(),"已开课",409)
         if p.get("asset"):lookup(db,Resource,p["asset"],cid=g.id)
         add(db,Lesson(cid=g.id,title=field(p,"title",100),sign_until=now()+60*integer(p.get("minutes",15),1,180),asset=p.get("asset")))
+    elif op=="mark":
+        require(member)
+        lesson=active()
+        require(lesson.asset,"本次课堂没有同步讲义",409)
+        asset=lookup(db,Resource,lesson.asset,cid=g.id)
+        page=integer(p.get("page"),1,len(asset.body.split("\n---\n")))
+        kind=p.get("kind")
+        check(kind in ("puzzled","saved") and type(p.get("on")) is bool,"请选择收藏或疑问")
+        mark=db.query(SlideMark).filter_by(lesson=lesson.id,uid=user.id,page=page).first()
+        if not mark:mark=add(db,SlideMark(lesson=lesson.id,uid=user.id,page=page))
+        setattr(mark,kind,p["on"])
+        return dict(page=page,kind=kind,on=p["on"])
     elif op in ("sign","end","page","draw","race","buzz","resetDraw"):
         l=active()
         if op in ("sign","buzz"):
@@ -164,7 +176,9 @@ def write(db,g,user,op,p):
                 a.winner=user.id
         else:
             require(teacher)
-            if op=="end":l.closed=now()
+            if op=="end":
+                l.closed=now()
+                db.query(Thread).filter_by(lesson=l.id,scope="class").update({"closed":True})
             elif op=="page":
                 asset=lookup(db,Resource,l.asset,cid=g.id)
                 l.page=integer(p.get("page"),1,len(asset.body.split("\n---\n")))

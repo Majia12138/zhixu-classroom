@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {ref,computed,watch,provide,inject,onMounted,onUnmounted} from 'vue'
-import {BookOpen,Home,Route,Radio,MessagesSquare,ClipboardList,ChartNoAxesCombined,LogOut,ChevronDown,Plus,Users,ArrowRight,GraduationCap,ContactRound,PanelLeft,WifiOff,X,Check,LibraryBig} from 'lucide-vue-next'
+import {BookOpen,Home,Smartphone,Route,Radio,MessagesSquare,ClipboardList,ChartNoAxesCombined,LogOut,ChevronDown,Plus,Users,ArrowRight,GraduationCap,ContactRound,PanelLeft,WifiOff,X,Check,LibraryBig} from 'lucide-vue-next'
 import {api,key,root} from './api'
 import Login from './Login.vue'
 import Study from './Study.vue'
@@ -97,7 +97,7 @@ provide('course',{me,d,teacher,cid,view,base,time,busy,cap,act,load,run,go,chat,
 <section class="main">
 <header><button class="mobile-avatar avatar" @click="modal='个人中心'">{{me.name[0]}}</button><span class="head-course">Python 编程与数据分析基础</span><span class="term" v-if="cls">{{cls.term}}</span><strong class="mobile-head">{{view==='首页'?'知序课堂':view}}</strong>
 <div class="grow"></div>
-<span v-if="cid&&!online" class="muted"><WifiOff :size="16"/> 重连中</span>
+<button class="link phone-entry" v-if="cap.mobileUrl&&!mobile" @click="modal='手机访问'"><Smartphone/>手机访问</button><span v-if="cid&&!online" class="muted"><WifiOff :size="16"/> 重连中</span>
 <button class="ghost" v-if="!admin" @click="modal='我的班级'"><Users/> <span>{{cls?.name||'我的班级'}}</span><ChevronDown :size="15"/></button>
 </header>
 <main :key="cid">
@@ -111,11 +111,12 @@ provide('course',{me,d,teacher,cid,view,base,time,busy,cap,act,load,run,go,chat,
 </main>
 </section>
 <div class="veil" v-if="modal" @click.self="modal=''"><section class="dialog stack"><div class="row"><h2>{{modal}}</h2><button class="icon" @click="modal=''"><X/></button></div>
+<template v-if="modal==='手机访问'"><div class="center"><img class="qr" :src="root+'/mobile-qr'"/><h3>{{cap.mobileUrl}}</h3><p>连接同一 Wi-Fi，扫码打开手机网页。扫码后仍须使用自己的账号登录。</p><p v-if="/localhost|127\.0\.0\.1/.test(cap.mobileUrl)">本机模式下，请用 start.cmd 启动局域网访问。</p></div></template>
 <template v-if="modal==='个人中心'"><h3>{{me.name}}</h3><span>手机号 · {{me.phone||'未绑定'}}</span><p>如需绑定或更换手机号，请联系教务管理员核验身份。</p><button class="btn" @click="modal='退出登录'">退出登录</button></template>
 <template v-if="modal==='退出登录'"><p>退出当前设备上的账号？其他设备仍可继续使用。</p><button class="btn" @click="run(async()=>{await api('/auth/logout',{});clear()})">确认退出</button></template>
 <template v-if="modal==='我的班级'"><button class="line" v-for="c in me.classes" @click="select(c.id)">{{c.name}} · {{c.term}} <Check v-if="cid===c.id"/></button>
 <button v-if="!teacher" class="btn" @click="modal='加入班级'"><Plus/>加入班级</button>
-<template v-else-if="d"><div class="center"><img class="qr" :src="root+base+'/qr?v='+d.invite"/><h2>{{d.invite}}</h2><p>名单内学生可扫码或输入邀请码</p></div><button class="soft" @click="modal='重置邀请码'">重置邀请码</button></template></template>
+<template v-else-if="d"><div class="center"><img class="qr" :src="root+base+'/qr?v='+d.invite"/><h2>{{d.invite}}</h2><p>名单内学生可扫码或输入邀请码</p><small>{{cap.mobileUrl}}</small></div><button class="soft" @click="modal='重置邀请码'">重置邀请码</button></template></template>
 <template v-if="modal==='重置邀请码'"><p>原二维码和邀请码将同时失效。</p><button class="btn" @click="act('invite').then(()=>modal='我的班级')">确认重置</button></template>
 <template v-if="modal==='加入班级'"><input v-model="invite" @input="joinInfo=null" placeholder="输入教师提供的邀请码"/><p v-if="joinInfo">{{joinInfo.name}} · {{joinInfo.teacher}}</p><button class="btn" @click="join">{{joinInfo?'确认加入':'查找班级'}}</button></template>
 </section></div>

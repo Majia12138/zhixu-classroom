@@ -246,3 +246,14 @@ class RequestLog(Base):
     digest=C(S(64))
     response=C(JSON)
     __table_args__=(Unique("uid","cid","key"),)
+
+class SlideMark(Base):
+    """Each student may flag and/or bookmark a slide once per lesson."""
+    __tablename__="slide_mark"
+    id=pk()
+    lesson=ref("lesson")
+    uid=ref("account")
+    page=C(I,nullable=False)
+    puzzled=C(B,default=False)
+    saved=C(B,default=False)
+    __table_args__=(Unique("lesson","uid","page"),)

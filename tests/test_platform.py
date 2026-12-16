@@ -164,3 +164,37 @@ def test_permissions_and_reports():
     run_reports()
     assert len(state(s)["weekly"])==1
     assert "连续两次" in str(state(t)["weekly"]) and "连续两次" not in str(state(s)["weekly"])
+
+def test_teaching_slide_feedback_and_history():
+    res=state(t)["resources"][0]
+    act(t,"start",dict(title="同步课堂",minutes=10,asset=res["id"]))
+    lid=state(s)["live"]["id"]
+    act(t,"page",dict(lesson=lid,page=2))
+    assert state(s)["live"]["page"]==2
+    params=dict(lesson=lid,page=2,kind="puzzled",on=True)
+    act(s,"mark",params)
+    act(s,"mark",params)
+    act(s,"mark",dict(params,kind="saved"))
+    assert not state(b)["live"]["flags"]
+    assert state(t)["live"]["flags"]==[dict(page=2,puzzled=1,saved=1)]
+    act(t,"mark",params,403)
+    act(s,"mark",dict(params,page=4),422)
+    question=act(s,"ask",dict(scope="class",text="这一页能再举个例子吗？",lesson=lid))
+    act(t,"reply",dict(thread=question["thread"],text="看第二行的空值处理"))
+    act(t,"end",dict(lesson=lid))
+    history=state(s)["history"][0]
+    assert history["questions"]==[question["thread"]]
+    assert history["flags"][0]["saved"]==1
+    assert not state(b)["history"][0]["flags"]
+    act(s,"reply",dict(thread=question["thread"],text="课后发言"),409)
+    act(s,"mark",params,409)
+
+def test_mobile_entry_and_self_test():
+    assert s.get(API+"/health").json()["ok"]
+    assert s.get("/",headers={"user-agent":"iPhone Mobile"},follow_redirects=False).headers["location"]=="/m/"
+    assert s.get("/",follow_redirects=False).headers["location"]=="/web/"
+    assert s.get(API+"/mobile-qr").content.startswith(b"\x89PNG")
+    assert s.get(C+"/qr").status_code==403
+    assert t.get(C+"/qr").content.startswith(b"\x89PNG")
+    assert "correct" not in s.get(C+"/practice/clean").json()
+    assert s.post(C+"/practice/clean",json={"answer":1}).json()["correct"]

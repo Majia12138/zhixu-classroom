@@ -196,3 +196,10 @@
 @media(min-width:1051px){.zx .student-row{display:grid;grid-template-columns:1fr 1.15fr 1.15fr 1.8fr .7fr 1fr}.student-row .link:first-child{justify-content:flex-start}}
 @media(max-width:760px){.zx .results{grid-template-columns:1fr 64px 72px;font-size:12px;gap:7px}.results .last{display:none}.zx .metric{gap:7px}.zx .page-title p{display:none}.zx .page-title{align-items:center}}
 
+.zx .phone-link{margin-top:20px;padding:8px 14px;border:1px solid #b5d2c7;color:#175d4e;background:#ffffffc9;font-weight:600}
+.zx .phone-entry{margin-right:15px}
+@media(max-width:950px){.zx .phone-entry,.zx .phone-link{display:none}}
+
+.zx .history{margin-top:20px}.history summary{font-size:15px}.history details{border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:760px){.zx .tabs{gap:4px;justify-content:space-between}.zx .tabs button{flex:1;font-size:13px;gap:4px;padding:8px 2px;white-space:nowrap}.zx .tabs svg{width:15px;height:15px}}
+

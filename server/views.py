@@ -110,23 +110,47 @@ def conversations(db,g,user,names):
             unread=sum(x["id"]>seen[t.id].get(user.id,0) and x["uid"]!=user.id for x in messages)))
     return sorted(result,key=lambda t:(t["pinned"],t["messages"][-1]["id"]),reverse=True)
 
+def lesson_details(db,g,user,names,threads):
+    """A teacher sees attendance totals and aggregated flags. A student sees only their own marks."""
+    teacher=user.id==g.teacher
+    recent=db.query(Lesson).filter_by(cid=g.id).order_by(Lesson.id.desc()).limit(21).all()
+    ids=[l.id for l in recent]
+    attendance=defaultdict(list)
+    for a in db.query(Attendance).filter(Attendance.lesson.in_(ids)):
+        attendance[a.lesson].append(a.uid)
+    pages=defaultdict(dict)
+    marks=db.query(SlideMark).filter(SlideMark.lesson.in_(ids))
+    if not teacher:marks=marks.filter_by(uid=user.id)
+    for mark in marks:
+        if not (mark.puzzled or mark.saved):continue
+        row=pages[mark.lesson].setdefault(mark.page,{"page":mark.page,"puzzled":0,"saved":0})
+        row["puzzled"]+=int(mark.puzzled)
+        row["saved"]+=int(mark.saved)
+    events=defaultdict(list)
+    for a in db.query(Activity).filter(Activity.lesson.in_(ids)).order_by(Activity.id.desc()):
+        events[a.lesson].append(dict(id=a.id,mode=a.mode,prompt=a.prompt,winner=names.get(a.winner),
+                                mine=a.winner==user.id,ends=a.ends,round=a.round_no))
+    live=None
+    history=[]
+    for lesson in recent:
+        signs=attendance[lesson.id]
+        rec=dict(id=lesson.id,title=lesson.title,opened=lesson.opened,closed=lesson.closed,
+             sign_until=lesson.sign_until,signs=len(signs),signed=user.id in signs,
+             present=[names[u] for u in signs if u in names] if teacher else [],
+             page=lesson.page,asset=lesson.asset,round=lesson.round_no,activities=events[lesson.id],
+             flags=sorted(pages[lesson.id].values(),key=lambda x:x["page"]),
+             questions=[t["id"] for t in threads if t["lesson"]==lesson.id and t["scope"]=="class"])
+        if lesson.closed is None:live=rec
+        else:history.append(rec)
+    return live,history[:20]
+
 def snapshot(db,g,user):
     teacher=g.teacher==user.id
     items,reports=assess(db,g,user)
     members={m.uid:m for m in db.query(Member).filter_by(cid=g.id,joined=True)}
     names=dict(db.query(Account.id,Account.name).filter(Account.id.in_([g.teacher,*members])).all())
     threads=conversations(db,g,user,names)
-    lesson=db.query(Lesson).filter_by(cid=g.id,closed=None).first()
-    live=None
-    if lesson:
-        signs=[s.uid for s in db.query(Attendance).filter_by(lesson=lesson.id)]
-        activity=[]
-        for a in db.query(Activity).filter_by(lesson=lesson.id).order_by(Activity.id.desc()):
-            activity.append(dict(id=a.id,mode=a.mode,prompt=a.prompt,winner=names.get(a.winner),
-                                 mine=a.winner==user.id,ends=a.ends,round=a.round_no))
-        live=dict(id=lesson.id,title=lesson.title,sign_until=lesson.sign_until,signs=len(signs),
-            present=[names[u] for u in signs if u in names] if teacher else [],signed=user.id in signs,
-            page=lesson.page,asset=lesson.asset,round=lesson.round_no,activities=activity)
+    live,history=lesson_details(db,g,user,names,threads)
     positions={p.asset:p for p in db.query(Position).filter_by(member=members[user.id].id)} if not teacher else {}
     resources=[]
     for a in db.query(Resource).filter_by(cid=g.id).order_by(Resource.id.desc()):
@@ -134,7 +158,7 @@ def snapshot(db,g,user):
         resources.append(dict(id=a.id,title=a.title,body=a.body,file=a.file,node=a.node,rev=p.rev if p else 0,
             page=p.page if p else 1,done=p.done if p else False,segments=p.segments if p else {}))
     weeks=[dict(week=r.week,**r.body) for r in db.query(Report).filter_by(cid=g.id,uid=user.id).order_by(Report.week.desc()).limit(12)]
-    return dict(tasks=items,reports=reports,resources=resources,live=live,threads=threads,weekly=weeks,
+    return dict(tasks=items,reports=reports,resources=resources,live=live,history=history,threads=threads,weekly=weeks,
           teacher=names[g.teacher],size=len(members),graph=g.graph,invite=g.invite if teacher else None,
           goals=GOALS,nodes=NODES,bank=BANK if teacher else [public(q) for q in BANK[:6]],serverTime=now())
 

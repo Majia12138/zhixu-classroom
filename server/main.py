@@ -102,14 +102,31 @@ async def gate(req,call_next):
             return JSONResponse({"detail":"请从本站提交"},403)
         if int(req.headers.get("content-length","0"))>55*1024*1024:return JSONResponse({"detail":"文件过大"},413)
     response=await call_next(req)
-    if req.url.path.startswith("/api"):
+    if req.url.path.startswith("/api") or req.url.path in ("/web/","/m/","/"):
         response.headers["Cache-Control"]="no-store"
     response.headers["X-Content-Type-Options"]="nosniff"
     return response
 
+@app.get(base+"/health")
+def health(db=Depends(database)):
+    db.execute(text("select 1"))
+    return {"ok":True,"version":"1.0.0"}
+
+def public_root(request):
+    return os.getenv("CLASSROOM_PUBLIC_URL","").rstrip("/") or str(request.base_url).rstrip("/")
+
+def qr_png(url):
+    f=io.BytesIO()
+    qrcode.make(url).save(f,format="PNG")
+    return Response(f.getvalue(),media_type="image/png")
+
+@app.get(base+"/mobile-qr")
+def mobile_qr(request:Request):
+    return qr_png(public_root(request)+"/m/")
+
 @app.get(auth+"/capabilities")
-def capabilities():
-    return dict(password=True,wechat=False,demo=DEMO,ai=bool(os.getenv("MODEL_URL") and os.getenv("MODEL_KEY")))
+def capabilities(request:Request):
+    return dict(password=True,mobileUrl=public_root(request)+"/m/",wechat=False,demo=DEMO,ai=bool(os.getenv("MODEL_URL") and os.getenv("MODEL_KEY")))
 
 @app.post(auth+"/wechat/exchange")
 def wechat():
@@ -132,6 +149,8 @@ def login(p:dict,request:Request,response:Response,db=Depends(database)):
     failed.pop(key,None)
     token=secrets.token_urlsafe(32)
     t=Ticket(uid=a.id,digest=sha(token),csrf=secrets.token_urlsafe(32),expires=now()+28800,rev=a.rev)
+    # Replacing a login in this browser must also end its old live connection.
+    db.query(Ticket).filter((Ticket.expires<=now()) | (Ticket.digest==sha(request.cookies.get("sid","")))).delete()
     db.add(t)
     db.commit()
     response.set_cookie("sid",token,httponly=True,samesite="lax",secure=secure,max_age=28800)
@@ -238,10 +257,7 @@ async def join(p:dict,u=Depends(identity),db=Depends(database)):
 def qr(request:Request,cid:int,u=Depends(identity),db=Depends(database)):
     g=group(db,cid,u)
     require(g.teacher==u.id)
-    image=qrcode.make(str(request.base_url)+"m/?join="+g.invite)
-    f=io.BytesIO()
-    image.save(f,format="PNG")
-    return Response(f.getvalue(),media_type="image/png")
+    return qr_png(public_root(request)+"/m/?join="+g.invite)
 
 @app.post(classes+"/upload")
 async def upload(cid:int,file:UploadFile,u=Depends(identity),db=Depends(database)):
@@ -384,7 +400,7 @@ def export(cid:int,u=Depends(identity),db=Depends(database)):
     return Response(f.getvalue(),media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition":"attachment; filename=course.xlsx"})
 
-@app.get("/")
+@app.get("/",include_in_schema=False)
 def index(request:Request):
     mobile=re.search("Android|iPhone|Mobile",request.headers.get("user-agent",""))
     return RedirectResponse("/m/" if mobile else "/web/")

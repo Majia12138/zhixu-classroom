@@ -1,1 +1,8 @@
-{"name":"知序课堂","appid":"__UNI__ZHIXU","versionName":"1.0.0","versionCode":"100","uniStatistics":{"enable":false},"h5":{"router":{"mode":"hash","base":"/m/"}}}
+{
+  "name": "知序课堂",
+  "appid": "__UNI__ZHIXU",
+  "versionName": "1.1.0",
+  "versionCode": "110",
+  "uniStatistics": { "enable": false },
+  "h5": { "router": { "mode": "hash", "base": "/m/" } }
+}

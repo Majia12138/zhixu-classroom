@@ -2,7 +2,11 @@
 
 面向《Python 编程与数据分析基础》的师生互动平台。电脑网页使用 Vue 3、TypeScript、Element Plus，手机网页使用 uni-app H5。两端共用 FastAPI、SQLAlchemy 和 WebSocket。
 
-## 公网版本
+## 腾讯云国内测试版
+
+[打包、部署与验收说明](cloud/china/README.md)适用于上海 CloudBase 免费体验环境。国内测试版与原公网版分别存储账号和课堂记录。原站域名在部分中国大陆网络上会收到 Cloudflare 拦截提示。完成云端部署与手机验证后再分发测试链接。
+
+## 原公网版本
 
 [知序课堂](https://zhixu-classroom.hospitablemug128.chatgpt.site/) 会根据设备跳转到[电脑端](https://zhixu-classroom.hospitablemug128.chatgpt.site/web/)或[手机端](https://zhixu-classroom.hospitablemug128.chatgpt.site/m/)。直接在浏览器地址栏输入，电脑关机也能使用。此处是固定托管地址，搜索引擎收录和特定地区的网络连通性没有保证。
 

@@ -1,3 +1,4 @@
+import { d1 } from "./d1.js"
 import { gzipSync, gunzipSync, strToU8, strFromU8 } from "fflate"
 import { now, token, check, allow, field, lookup, int, init, BANK, VERSION, hide } from "./core.js"
 import { sha, password, matches, activate, admin, profile, directory } from "./users.js"
@@ -40,15 +41,12 @@ function encode(s) {
   check(compressed.length < 1850000, "课堂存储空间不足，请联系管理员", 507)
   return compressed.buffer.slice(compressed.byteOffset, compressed.byteOffset + compressed.length)
 }
-const sql = (db, query, ...args) => (args.length ? db.prepare(query).bind(...args) : db.prepare(query))
-async function read(env) {
-  const db = env.DB
-  const get = () => sql(db, "SELECT rev,payload FROM classroom WHERE id=1").first()
-  let r = await get()
+async function read(env, db) {
+  let r = await db.read()
   if (!r) {
     const seed = init(JSON.parse(env.ACTIVATION_HASHES || "{}"))
-    await sql(db, "INSERT OR IGNORE INTO classroom(id,rev,payload) VALUES(1,1,?)", encode(seed)).run()
-    r = await get()
+    await db.seed(encode(seed))
+    r = await db.read()
   }
   return { s: JSON.parse(strFromU8(gunzipSync(new Uint8Array(r.payload)))), rev: r.rev }
 }
@@ -56,20 +54,14 @@ async function throttle(request, db, p) {
   const source = request.headers.get("cf-connecting-ip") || request.headers.get("x-real-ip") || ""
   const k = await sha(source + "|" + String(p.identifier || p.studentNo || "").slice(0, 80))
   const time = now()
-  await sql(db, "DELETE FROM throttle WHERE expires <= ?", time).run()
-  const row = await sql(
-    db,
-    "INSERT INTO throttle (id,attempts,expires) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET attempts=attempts+1 RETURNING attempts",
-    k,
-    time + 600,
-  ).first()
+  const row = await db.throttle(k, time)
   allow(row.attempts <= 10, "请求过于频繁，请稍后再试", 429)
   return k
 }
 async function run(request, env) {
   const url = new URL(request.url),
     method = request.method,
-    db = env.DB
+    db = env.store || d1(env.DB)
   if (!url.pathname.startsWith("/api/v1/")) return staticFile(url, request)
   const path = url.pathname.slice(8),
     get = method === "GET"
@@ -80,8 +72,7 @@ async function run(request, env) {
     allow(request.headers.get("sec-fetch-site") !== "cross-site")
   }
   if (path === "health") {
-    const row = await sql(db, "SELECT COUNT(*) AS n FROM classroom").first()
-    return json({ version: VERSION, ok: row.n >= 0 })
+    return json({ version: VERSION, ok: await db.health() })
   }
   if (path === "auth/capabilities")
     return json({
@@ -98,23 +89,19 @@ async function run(request, env) {
   const authenticating = ["auth/login", "auth/activate", "auth/reset"].includes(path)
   const sid = (request.headers.get("cookie") || "").match(/(?:^|;\s*)__Host-zhixu=([a-f0-9]{64})\b/)?.[1]
   const digest = sid ? await sha(sid) : ""
-  const ticket = digest
-    ? await sql(db, "SELECT * FROM logins WHERE sid=? AND expires>?", digest, now()).first()
-    : null
+  const revision = get && /^classes\/\d+\/revision$/.test(path)
+  const ticket = digest ? await db.ticket(digest, now(), revision) : null
   if (!authenticating) {
     allow(ticket, "请先登录", 401)
     if (!get) allow(matches(ticket.csrf, request.headers.get("x-csrf-token")), "会话已切换，请刷新")
     if (path === "auth/logout" && !get) {
-      await sql(db, "DELETE FROM logins WHERE sid=?", digest).run()
+      await db.logout(digest)
       return new Response(null, {
         status: 204,
         headers: { "Set-Cookie": "__Host-zhixu=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" },
       })
     }
-    if (get && /^classes\/\d+\/revision$/.test(path)) {
-      const row = await sql(db, "SELECT rev FROM classroom WHERE id=1").first()
-      return json({ revision: row?.rev ?? 0 })
-    }
+    if (revision) return json({ revision: ticket.rev ?? 0 })
   }
   const fileRoute = path === "admin/roster" || /^classes\/\d+\/upload$/.test(path)
   let p = {},
@@ -138,7 +125,7 @@ async function run(request, env) {
   if (authenticating) allow(method === "POST", "无效请求", 405)
   // Re-evaluate the entire command against the latest committed version on contention.
   for (let attempt = 0; attempt < 10; attempt++) {
-    const { s, rev } = await read(env)
+    const { s, rev } = await read(env, db)
     const u = ticket ? s.users.find((a) => a.id === ticket.uid) : null
     let result,
       changed = false
@@ -152,17 +139,7 @@ async function run(request, env) {
         const secret = token(32),
           csrf = token(24),
           expires = now() + 28800
-        await sql(db, "DELETE FROM logins WHERE expires <= ? OR sid=?", now(), digest).run()
-        await sql(
-          db,
-          "INSERT INTO logins(sid,uid,gen,csrf,expires) VALUES(?,?,?,?,?)",
-          await sha(secret),
-          a.id,
-          a.gen,
-          csrf,
-          expires,
-        ).run()
-        await sql(db, "DELETE FROM throttle WHERE id=?", gate).run()
+        await db.login({ time: now(), digest, sid: await sha(secret), uid: a.id, gen: a.gen, csrf, expires, gate })
         return json({ csrf, userId: a.id, roles: [a.role], expiresAt: expires }, 200, {
           "Set-Cookie": "__Host-zhixu=" + secret + "; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800",
         })
@@ -256,14 +233,8 @@ async function run(request, env) {
       }
     }
     if (!changed) return json(result)
-    const out = await sql(
-      db,
-      "UPDATE classroom SET payload=?,rev=rev+1 WHERE id=1 AND rev=?",
-      encode(s),
-      rev,
-    ).run()
-    if (out.meta.changes === 1) {
-      if (gate) await sql(db, "DELETE FROM throttle WHERE id=?", gate).run()
+    if (await db.save(encode(s), rev)) {
+      if (gate) await db.clear(gate)
       return json(result)
     }
   }

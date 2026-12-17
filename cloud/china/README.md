@@ -1,6 +1,6 @@
 # 知序课堂 · 腾讯云免费体验部署
 
-这个版本供小班测试。仅使用单个上海 CloudBase PostgreSQL 环境、HTTP 云函数和默认网关。电脑和手机打开同一个 HTTPS 根地址，各自进入 /web/ 和 /m/。接口位于同一域名的 /api/v1/，登录使用学号或手机号加密码。
+这个版本供小班测试。仅使用单个上海 CloudBase PostgreSQL 环境、HTTP 云函数和默认网关。电脑和手机使用同一个 HTTPS 根地址，服务端直接返回相应网页，也可访问 /web/ 或 /m/。接口位于同一域名的 /api/v1/，登录使用学号或手机号加密码。
 
 ## 开通前
 
@@ -21,7 +21,7 @@ npm.cmd test --prefix cloud
 
 ## 发布到新环境
 
-1. 用腾讯云 CloudBase CLI 登录，核对环境 ID、上海地域、体验版状态、按量付费和续费设置。确认环境空闲、网关根路径未占用，记录控制台显示的默认 HTTP 网关域名。
+1. 用腾讯云 CloudBase CLI 登录，核对环境 ID、上海地域、体验版状态、按量付费和续费设置。确认环境空闲、网关根路径未占用，记录 HTTP 网关根路径路由预检返回的域名。云函数 V2 使用最低规格 0.5 核 1 GB。
 2. 在目标环境的 PostgreSQL SQL 编辑器执行 schema.sql。表保存在独立的 zhixu 模式下，只有服务端角色可调用受限数据库函数。不要把服务端密钥放到客户端或仓库。
 3. 在 Windows 项目根目录运行下列命令，输入实际环境 ID 和网关地址。生成的激活码使用当前 Windows 账号加密保存。发布配置只包含摘要和域名，不含明文激活码。
 
@@ -35,8 +35,8 @@ try {
 } finally { Pop-Location }
 ```
 
-4. 在云函数配置中打开 [API Key 设置](https://docs.cloudbase.net/cloud-function/v2/env-vars)，仅给该函数注入本环境服务端 API Key。运行时读取 TCB_ENV 和 CLOUDBASE_APIKEY。检查函数配置中保留 ZHIXU_ORIGIN 和 ACTIVATION_HASHES。配置 HTTP 网关根路径 / 到 zhixu，透传路径。网页入口需要公开访问，课堂接口由应用检查 Cookie、CSRF 令牌和班级权限。
-5. 确认 /api/v1/health 返回 ok 为 true，检查 /web/、/m/ 和根地址跳转。在原 Windows 账号中运行 `.\cloud\china\configure.ps1 -EnvId $id -Show` 私下查看一次性激活码。首次激活 admin、T1001 和 2026001 时分别设置新密码。不要截图分享完整凭证表。原公网版和本地版的数据、密码独立。
+4. 如果发布进程已从安全存储读入 ZHIXU_SERVER_SECRET，配置脚本会生成 CloudBase CLI 的环境变量占位符，仅由部署进程注入。否则在云函数配置中打开 [API Key 设置](https://docs.cloudbase.net/cloud-function/v2/env-vars)，仅给该函数注入本环境服务端 API Key。运行时读取 TCB_ENV 和 CLOUDBASE_APIKEY。检查函数配置中保留 ZHIXU_ORIGIN 和 ZHIXU_ACTIVATION_B64。配置 HTTP 网关根路径 / 到 zhixu，透传路径。首次创建路由前使用 `tcb gateway route add -e $id --path / --target function:zhixu --path-transmission --dry-run` 核对域名，确认后去掉 --dry-run 创建。网页入口需要公开访问，课堂接口由应用检查 Cookie、CSRF 令牌和班级权限。
+5. 确认 /api/v1/health 返回 ok 为 true，检查 /web/、/m/ 和根地址的设备适配。在原 Windows 账号中运行 `.\cloud\china\configure.ps1 -EnvId $id -Show` 私下查看一次性激活码。全新环境中的 admin、T1001 和 2026001 在首次激活时分别设置新密码。已配置的国内演示站可运行项目根目录的 `查看国内站账号.cmd`，显示已激活的演示登录资料与其余账号的初始激活码。不要截图分享完整凭证表。原公网版和本地版的数据、密码独立。
 6. 用电脑和切到蜂窝网络的手机分别登录教师和学生账号。核对私聊、抽签、抢答、作业提交、反馈及重登后的数据。未经这一步不能宣称手机实际可用。
 
 体验版每个附件限 2 MB，单份课堂压缩记录上限约 1.85 MB。附件保存在 PostgreSQL 私有表中。期间应查看控制台资源点余额及到期日期。清除测试环境前，先保存所需数据并核实环境 ID。

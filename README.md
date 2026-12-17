@@ -2,9 +2,13 @@
 
 面向《Python 编程与数据分析基础》的师生互动平台。电脑网页使用 Vue 3、TypeScript、Element Plus，手机网页使用 uni-app H5。两端共用 FastAPI、SQLAlchemy 和 WebSocket。
 
-## 腾讯云国内测试版
+## 腾讯云国内体验站
 
-[打包、部署与验收说明](cloud/china/README.md)适用于上海 CloudBase 免费体验环境。国内测试版与原公网版分别存储账号和课堂记录。原站域名在部分中国大陆网络上会收到 Cloudflare 拦截提示。完成云端部署与手机验证后再分发测试链接。
+[知序课堂统一入口](https://zhixu-d6ggf7dkae9b2e3e3-1563633325.ap-shanghai.app.tcloudbase.com/) 自动适配设备，也可以直达[电脑端](https://zhixu-d6ggf7dkae9b2e3e3-1563633325.ap-shanghai.app.tcloudbase.com/web/)或[手机端](https://zhixu-d6ggf7dkae9b2e3e3-1563633325.ap-shanghai.app.tcloudbase.com/m/)。首次访问可能出现腾讯云访问提示，请先核对域名。
+
+- 站点位于上海 CloudBase，已关闭自动续费和超额付费。本次体验期至 2027 年 6 月 17 日 23:59（北京时间），受资源点额度和[默认域名使用限制](https://docs.cloudbase.net/service/alias)约束。续期时需要同时检查服务端密钥有效期。
+- 国内站、原公网版和本地版的账号与数据相互独立。在部署电脑上以原 Windows 用户运行 `查看国内站账号.cmd`，私下读取教师 T1001、学生 2026001 的初始密码，以及 admin 和其他示例学生的激活码。不要把密码或整张凭证表发到群里。请尽早设置管理员密码。修改密码后以新密码为准。
+- 本次开通时用演示师生账号验证了缺考统计问题的提问、回复与标记解决，保留这条示例。体验站每个附件限 2 MB。[构建、部署与测试说明](cloud/china/README.md)。
 
 ## 原公网版本
 

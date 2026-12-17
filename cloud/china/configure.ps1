@@ -58,13 +58,16 @@ $config = @{
         runtime = 'Nodejs24.11'
         handler = 'index.main'
         timeout = 3
-        memorySize = 256
+        memorySize = 1024
         installDependency = $false
         envVariables = @{
             ZHIXU_ORIGIN = $Origin
-            ACTIVATION_HASHES = ($hashes | ConvertTo-Json -Compress)
+            ZHIXU_ACTIVATION_B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($hashes | ConvertTo-Json -Compress)))
         }
     })
+}
+if ($env:ZHIXU_SERVER_SECRET) {
+    $config.functions[0].envVariables['CLOUDBASE_APIKEY'] = '{{env.ZHIXU_SERVER_SECRET}}'
 }
 $path = Join-Path $dir 'cloudbaserc.json'
 [IO.File]::WriteAllText($path, ($config | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))

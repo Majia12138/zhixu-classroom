@@ -16,6 +16,11 @@ export function classroomServer(app, env, origin) {
       if (!["GET", "HEAD", "POST", "PUT"].includes(method)) return fail(405, "无效请求")
       const target = new URL(origin + req.url)
       if (target.origin !== origin) return fail(400, "请求路径错误")
+      // CloudBase can rewrite a 302 from the domain root. Serve the selected
+      // index directly instead. Both builds use absolute asset and API URLs.
+      if (target.pathname === "/" || target.pathname === "/go/" || target.pathname === "/go") {
+        target.pathname = /Mobile|Android|iPhone/i.test(req.headers["user-agent"] || "") ? "/m/" : "/web/"
+      }
       const headers = new Headers()
       for (const k of ["content-type", "cookie", "x-csrf-token", "idempotency-key", "origin", "sec-fetch-site", "user-agent", "range"])
         if (typeof req.headers[k] === "string") headers.set(k, req.headers[k])

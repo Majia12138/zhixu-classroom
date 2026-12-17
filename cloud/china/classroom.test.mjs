@@ -39,7 +39,9 @@ test("CloudBase HTTP package with local PostgreSQL", async t => {
   }
   let base
   async function connect() {
-    const server = create(config, localRPC).listen(0, "127.0.0.1")
+    const { ACTIVATION_HASHES, ...production } = config
+    production.ZHIXU_ACTIVATION_B64 = Buffer.from(ACTIVATION_HASHES).toString("base64")
+    const server = create(production, localRPC).listen(0, "127.0.0.1")
     await once(server, "listening")
     t.after(() => server.close())
     base = "http://127.0.0.1:" + server.address().port
@@ -60,9 +62,12 @@ test("CloudBase HTTP package with local PostgreSQL", async t => {
     await connect()
     assert.equal((await call("read")).rev, before.rev)
     for (const [ua, path] of [["Android Mobile", "/m/"], ["Desktop", "/web/"]]) {
-      const r = await fetch(base, { headers: { "user-agent": ua }, redirect: "manual" })
-      assert.equal(r.headers.get("location"), config.ZHIXU_ORIGIN + path)
       const html = await (await fetch(base + path)).text()
+      for (const route of ["/", "/go/", "/go?join=abc"]) {
+        const r = await fetch(base + route, { headers: { "user-agent": ua }, redirect: "manual" })
+        assert.equal(r.status, 200)
+        assert.equal(await r.text(), html)
+      }
       assert.match(html, /<script/)
       const scripts = [...html.matchAll(/src="([^"]+\.js)"/g)]
       assert.ok(scripts.length)

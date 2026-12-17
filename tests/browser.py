@@ -52,7 +52,7 @@ def open_page(b, phone=False):
         if phone
         else {"width": 1366, "height": 886},
     )
-    p.set_default_timeout(5500)
+    p.set_default_timeout(10000)
     p.on("pageerror", lambda e: (errors.append(str(e)), print("ERROR", e)))
     p.on(
         "console",
@@ -186,8 +186,15 @@ with sync_playwright() as pw:
     fill(t, "写下问题", "保留原始记录，计算实考人数时排除空值。")
     click(t, "发送")
     m.locator(".chat-log").get_by_text("保留原始记录", exact=False).wait_for()
+    # Other browsers can receive the broadcast before the sender has finished saving.
+    t.wait_for_function(
+        "() => document.querySelector('.compose textarea')?.value === ''"
+    )
     click(t, "结束课堂")
-    click(t, "确认下课")
+    with t.expect_response(lambda r: r.url.endswith("/actions/end")) as end_request:
+        click(t, "确认下课")
+    assert end_request.value.ok
+    t.locator(".history summary").first.wait_for()
     m.locator(".history summary").first.click()
     m.locator(".history").get_by_text("已收藏", exact=False).first.wait_for()
     m.locator(".history .line").filter(has_text="复习").first.tap()

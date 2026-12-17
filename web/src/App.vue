@@ -129,6 +129,7 @@ function assign(uid?: number, k?: string) {
   task.value = -1
 }
 function clear() {
+  syncEpoch++
   initError.value = ""
   version++
   clearTimeout(reconnect)
@@ -190,7 +191,32 @@ async function act(op: string, p: any = {}, msg = "") {
     return result
   }, msg)
 }
+// Cloud workers do not share an in-memory WebSocket connection list.
+let syncEpoch = 0
 function connect() {
+  if (cap.value.cloud) {
+    online.value = true
+    const epoch = ++syncEpoch
+    const check = async () => {
+      if (epoch !== syncEpoch || !cid.value) return
+      if (!document.hidden && navigator.onLine !== false) {
+        try {
+          const { revision } = await api(base.value + "/revision")
+          if (epoch !== syncEpoch) return
+          if (d.value?.revision !== revision) await load()
+          online.value = true
+        } catch {
+          if (epoch === syncEpoch) online.value = false
+        }
+      }
+      if (epoch === syncEpoch && cid.value) {
+        const active = d.value?.live || ["答疑讨论", "互动课堂", "作业测验"].includes(view.value)
+        reconnect = setTimeout(check, active ? 1500 : 4500)
+      }
+    }
+    reconnect = setTimeout(check, 1200)
+    return
+  }
   const ws = new WebSocket(
     (location.protocol === "https:" ? "wss://" : "ws://") + location.host + root + "/ws/" + cid.value,
   )
@@ -209,6 +235,7 @@ function connect() {
   }
 }
 async function select(id: number) {
+  syncEpoch++
   clearTimeout(reconnect)
   socket?.close()
   socket = undefined
@@ -251,6 +278,7 @@ async function join() {
   })
 }
 function offline() {
+  syncEpoch++
   clearTimeout(reconnect)
   socket?.close()
   socket = undefined
@@ -258,7 +286,7 @@ function offline() {
 }
 function refresh() {
   if (document.hidden || !cid.value || navigator.onLine === false) return
-  if (!socket || socket.readyState >= 2) {
+  if (cap.value.cloud ? !online.value : !socket || socket.readyState >= 2) {
     clearTimeout(reconnect)
     connect()
   }
@@ -407,7 +435,8 @@ provide("course", {
             ><div class="center">
               <img class="qr" :src="root + '/mobile-qr'" />
               <h3>{{ cap.mobileUrl }}</h3>
-              <p>连接同一 Wi-Fi，扫码打开手机网页。扫码后仍须使用自己的账号登录。</p>
+              <p v-if="cap.cloud">使用手机扫码即可访问，请使用自己的账号登录。</p>
+              <p v-else>连接同一 Wi-Fi，扫码打开手机网页。扫码后仍须使用自己的账号登录。</p>
               <p v-if="/localhost|127\.0\.0\.1/.test(cap.mobileUrl)">
                 本机模式下，请用 start.cmd 启动局域网访问。
               </p>

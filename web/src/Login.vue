@@ -108,6 +108,7 @@ function demo(n: string, p: string) {
           <button class="link" @click="switchTo('activate')">首次激活</button
           ><button class="link" @click="switchTo('reset')">忘记密码？</button>
         </div>
+        <small v-if="cap.cloud && mode === 'login' && !msg">首次使用请向教务管理员领取账号和激活码。</small>
         <small v-if="msg" class="warn">{{ msg }}</small>
         <button class="btn large" :disabled="busy" @click="submit">
           {{ mode === "login" ? "登 录" : "确认设置" }} <ArrowRight />
@@ -126,7 +127,8 @@ function demo(n: string, p: string) {
     <div v-if="qr" class="veil" @click.self="qr = false">
       <div class="dialog stack center">
         <h2>在手机上打开知序课堂</h2>
-        <p>手机和电脑连接同一 Wi-Fi，使用相机扫码或输入下方地址。</p>
+        <p v-if="cap.cloud">使用手机相机扫码，或在浏览器输入下方地址。支持移动网络。</p>
+        <p v-else>手机和电脑连接同一 Wi-Fi，使用相机扫码或输入下方地址。</p>
         <img class="qr" style="align-self: center" :src="root + '/mobile-qr'" /><strong>{{
           cap.mobileUrl
         }}</strong>

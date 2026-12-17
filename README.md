@@ -2,6 +2,17 @@
 
 面向《Python 编程与数据分析基础》的师生互动平台。电脑网页使用 Vue 3、TypeScript、Element Plus，手机网页使用 uni-app H5。两端共用 FastAPI、SQLAlchemy 和 WebSocket。
 
+## 公网版本
+
+[知序课堂](https://zhixu-classroom.hospitablemug128.chatgpt.site/) 会根据设备跳转到[电脑端](https://zhixu-classroom.hospitablemug128.chatgpt.site/web/)或[手机端](https://zhixu-classroom.hospitablemug128.chatgpt.site/m/)。直接在浏览器地址栏输入，电脑关机也能使用。此处是固定托管地址，搜索引擎收录和特定地区的网络连通性没有保证。
+
+- 公网版与本地版的账号、密码和记录相互独立。公网不启用快捷登录。本地演示密码在公网无效。
+- 站点创建者在原 Windows 用户下双击 `查看公网账号.cmd` 可查看教师 T1001 和学生 2026001 的初始登录密码，以及教务管理员 admin 和另五名学生的一次性激活码。初始激活码从云数据库初始化起 30 天内有效。请优先激活教务账号，妥善保管密码，单独分发相应账号，勿转发整个列表。脚本读取本机加密文件，不从 GitHub 获取凭证。更改密码后以新密码为准。
+- 新增账号时，管理员在教务管理登记教师和学生，保存页面显示的激活码。新增账号的激活码 24 小时有效，重置码 15 分钟有效。学生首次激活后需输入教师给出的班级邀请码。
+- 云端适配代码位于 `cloud`，沿用两端同一套 Vue 页面和 Python 课程题库。Cloudflare Worker 使用 D1 保存课堂记录和会话、R2 保存课堂附件。云端通过查询版本号获取更新，课堂和答疑页面约每 1.5 秒检查一次，其他页面约每 4.5 秒检查一次。每周首次访问会生成周报。云端课程助手使用预置讲义。
+- 此版本供小班实训，课堂数据通过带版本号的条件写入处理并发，当前单份压缩记录上限约 1.85 MB，附件另存。示例为虚构数据。大量真实班级使用前应先落实数据安全、备份、容量和访问管理。变更 GitHub 代码后仍需另行发布站点。
+- 构建时先在根目录运行 `build.cmd`，用 `python cloud/prepare.py <已配置的站点目录>` 将客户端和云端适配代码复制到独立站点工作区。工作区需要包含 `.openai/hosting.json`、`worker`、`tests` 和 `drizzle` 目录，配置 D1 绑定 DB、R2 绑定 BUCKET，并通过站点秘密变量 ACTIVATION_HASHES 提供初始账号对应的一次性激活码 SHA-256 摘要。站点工作区内安装锁定依赖，再执行 `node --test tests/cloud.test.mjs` 与 `npm run build`。数据库迁移随发布包应用。请勿复制本地数据库或已加密的登录资料到站点工作区。
+
 ## 在 Windows 上运行
 
 1. 安装 Python 3.13（含 py 启动器）。双击 `start.cmd`。首次运行会创建独立虚拟环境并联网安装依赖。仓库随附构建好的双端静态文件，直接体验无需安装 Node。

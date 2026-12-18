@@ -9,6 +9,8 @@ from .db import (
     Audit,
     Grade,
     Lesson,
+    LessonPass,
+    LessonPoll,
     Member,
     Message,
     Notice,
@@ -97,8 +99,11 @@ def validate_questions(qs):
 
 def write(db, g, user, op, p):
     teacher = user.id == g.teacher
-    member = db.query(Member).filter_by(cid=g.id, uid=user.id, joined=True).first()
-    require(teacher or member)
+    member = db.query(Member).filter_by(cid=g.id, uid=user.id).first()
+    require(
+        teacher or (member and (member.joined or op == "sign")),
+        "请联系老师确认你在班级名单内",
+    )
     require(not g.archived, "归档班级只读", 409)
 
     def inform(uid, kind, entity, label, opens=None):
@@ -337,8 +342,49 @@ def write(db, g, user, op, p):
                 asset=p.get("asset"),
             ),
         )
+        if p.get("checkin") == "qr":
+            db.add(LessonPass(lesson=l.id, code=secrets.token_hex(4).upper()))
         for m in db.query(Member).filter_by(cid=g.id, joined=True):
             inform(m.uid, "lesson", l, "老师已开课 · " + l.title)
+    elif op in ("poll", "vote", "finishPoll"):
+        lesson = active()
+        poll = db.query(LessonPoll).filter_by(lesson=lesson.id, ended=0).first()
+        if op == "poll":
+            require(teacher)
+            require(not poll, "请先结束上一次投票", 409)
+            choices = p.get("options")
+            check(
+                isinstance(choices, list) and 2 <= len(choices) <= 6,
+                "请设置 2 至 6 个选项",
+            )
+            choices = [field({"choice": v}, "choice", 60) for v in choices]
+            check(len(set(choices)) == len(choices), "选项不可重复")
+            db.add(
+                LessonPoll(
+                    lesson=lesson.id,
+                    question=field(p, "question", 160),
+                    options=choices,
+                    votes={},
+                )
+            )
+        else:
+            require(poll and poll.id == p.get("poll"), "投票已结束", 409)
+            if op == "finishPoll":
+                require(teacher)
+                poll.ended = 1
+            else:
+                require(
+                    member
+                    and db.query(Attendance)
+                    .filter_by(lesson=lesson.id, uid=user.id)
+                    .first(),
+                    "请先签到",
+                )
+                require(str(user.id) not in poll.votes, "已经投过票", 409)
+                poll.votes = {
+                    **poll.votes,
+                    str(user.id): integer(p.get("choice"), 0, len(poll.options) - 1),
+                }
     elif op == "mark":
         require(member)
         lesson = active()
@@ -359,7 +405,7 @@ def write(db, g, user, op, p):
             mark = add(db, SlideMark(lesson=lesson.id, uid=user.id, page=page))
         setattr(mark, kind, p["on"])
         return dict(page=page, kind=kind, on=p["on"])
-    elif op in ("sign", "end", "page", "draw", "race", "buzz", "resetDraw"):
+    elif op in ("sign", "end", "page", "draw", "race", "buzz", "resetDraw", "project"):
         l = active()
         if op in ("sign", "buzz"):
             require(member)
@@ -367,6 +413,14 @@ def write(db, g, user, op, p):
             if op == "sign":
                 if not signed:
                     require(now() < l.sign_until, "签到时间已过", 409)
+                    entry = db.get(LessonPass, l.id)
+                    require(member.joined or entry)
+                    if entry:
+                        require(
+                            field(p, "code", 12, True).upper() == entry.code,
+                            "请扫描教师展示的本节课二维码，或在电脑端输入正确的签到码",
+                        )
+                    member.joined = True
                     add(db, Attendance(lesson=l.id, uid=user.id))
             else:
                 require(signed, "请先签到", 409)
@@ -380,6 +434,10 @@ def write(db, g, user, op, p):
                 db.query(Thread).filter_by(lesson=l.id, scope="class").update(
                     {"closed": True}
                 )
+            elif op == "project":
+                require(not l.asset, "课堂已有课件，请刷新", 409)
+                l.asset = lookup(db, Resource, p.get("asset"), cid=g.id).id
+                l.page = 1
             elif op == "page":
                 asset = lookup(db, Resource, l.asset, cid=g.id)
                 l.page = integer(p.get("page"), 1, len(asset.body.split("\n---\n")))

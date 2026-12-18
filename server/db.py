@@ -211,6 +211,28 @@ class Lesson(Base):
     round_no = C(I, default=1)
 
 
+class LessonPass(Base):
+    __tablename__ = "lesson_pass"
+    lesson = C(I, FK("lesson.id"), primary_key=True)
+    code = C(S(12), nullable=False)
+
+
+class LessonPoll(Base):
+    __tablename__ = "lesson_poll"
+    id = pk()
+    lesson = ref("lesson")
+    question = C(S(160), nullable=False)
+    options = C(JSON, nullable=False)
+    votes = C(JSON, nullable=False)
+    ended = C(I, default=0)
+
+
+class SlideDeck(Base):
+    __tablename__ = "slide_deck"
+    asset = C(I, FK("asset.id"), primary_key=True)
+    pages = C(JSON, nullable=False)
+
+
 class Attendance(Base):
     __tablename__ = "attendance"
     id = pk()

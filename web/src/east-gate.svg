@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="120" viewBox="0 0 1080 120" preserveAspectRatio="none" fill="none" stroke="#5d98d6" stroke-width="1.35" stroke-linejoin="round">
+ <defs>
+  <pattern id="win" width="12" height="13" patternUnits="userSpaceOnUse"><path d="M2 3h7v8H2zM5 4v7"/></pattern>
+  <g id="hall"><path d="M0 94V34h149v60M0 36h149m-147 5h145M23 91V21h39v70m-40-66h41m-36 3h31v61H27z" fill="#edf6ff"/><path d="M3 47h17v44H3zM31 33h22v57H31zM66 47h80v43H66z" fill="url(#win)"/></g>
+  <g id="column" fill="#eff7ff"><path d="M-23 96V82h4V24h-2v-8h-4V9h5V6h40v3h5v7h-4v8h-2v58h4v14z"/><path d="M-24 13h48m-45 5h42m-42 5h42m-40 59h38m-42 4h46M-14 30h28v47h-28zM-10 34h20v39h-20z"/></g>
+  <g id="tree"><path d="M0 92V53m0 12-7-7m7 16 9-10M-2 79q-18-1-12-17-5-7 5-15-1-14 9-16 5-2 10 12 11 4 6 16 9 14-13 19" fill="#edf6ff"/></g>
+  <g id="grove"><use href="#tree"/><use href="#tree" x="30" y="-3"/><use href="#tree" x="69" y="3"/></g>
+  <g id="wing">
+   <use href="#hall" x="4" y="2"/><use href="#hall" x="182" y="-11"/><use href="#hall" x="356" y="6"/>
+   <path d="M0 94H540m-540 5h540M0 104h384m-301 5h191m-149 4h73"/>
+   <use href="#grove" x="24"/><use href="#grove" x="253"/><use href="#grove" x="433"/>
+   <use href="#column" transform="translate(163 24) scale(.73)"/><use href="#column" x="392"/>
+  </g>
+ </defs>
+ <use href="#wing"/><use href="#wing" transform="translate(1080 0) scale(-1 1)"/>
+ <path d="M377 99V69h326v30zM370 100h340v4H370z" fill="#ebf6ff"/>
+ <path d="M385 73h310M572 109h123m-318 0h60" />
+ <text x="544" y="94" style="font:18px KaiTi,serif;letter-spacing:16px" text-anchor="middle" fill="#518ccc" stroke="none">东北大学</text>
+</svg>

@@ -150,24 +150,46 @@ export function state(s, g, id, revision) {
       unread: t.messages.filter((a) => a.uid !== id && a.id > (seen[id] || 0)).length,
     }))
     .sort((a, b) => b.pinned - a.pinned || b.messages.at(-1).id - a.messages.at(-1).id)
-  const lessons = g.lessons.slice(0, 21).map(({ attendees, marks, activities, ...l }) => {
-    const pages = {}
-    for (const a of marks) {
-      if ((!teacher && a.uid !== id) || (!a.saved && !a.puzzled)) continue
-      let p = (pages[a.page] ??= { page: a.page, puzzled: 0, saved: 0 })
-      if (a.puzzled) p.puzzled++
-      if (a.saved) p.saved++
-    }
-    return {
-      ...l,
-      signs: attendees.length,
-      signed: attendees.includes(id),
-      present: teacher ? attendees.map((uid) => names[uid]) : [],
-      flags: Object.values(pages),
-      questions: threads.filter((t) => t.lesson === l.id).map((t) => t.id),
-      activities: activities.map((a) => ({ ...a, winner: names[a.winner] || null, mine: a.winner === id })),
-    }
-  })
+  const lessons = g.lessons
+    .slice(0, 21)
+    .map(({ attendees, marks, activities, signCode, signedAt, polls = [], ...l }) => {
+      const pages = {}
+      for (const a of marks) {
+        if ((!teacher && a.uid !== id) || (!a.saved && !a.puzzled)) continue
+        let p = (pages[a.page] ??= { page: a.page, puzzled: 0, saved: 0 })
+        if (a.puzzled) p.puzzled++
+        if (a.saved) p.saved++
+      }
+      return {
+        ...l,
+        polls: polls.map(({ votes, ...poll }) => ({
+          ...poll,
+          ended: !!l.closed || poll.ended,
+          mine: votes[id] ?? null,
+          counts: poll.options.map((_, i) => Object.values(votes).filter((v) => v === i).length),
+        })),
+        requiresCode: !!signCode,
+        ...(teacher && !l.closed && l.sign_until > now() ? { signCode } : {}),
+        ...(teacher
+          ? {
+              roster: s.users
+                .filter((user) => g.members[user.id])
+                .map((user) => ({
+                  uid: user.id,
+                  name: user.name,
+                  number: user.number,
+                  at: signedAt?.[user.id] ?? (attendees.includes(user.id) ? l.opened : null),
+                })),
+            }
+          : {}),
+        signs: attendees.length,
+        signed: attendees.includes(id),
+        present: teacher ? attendees.map((uid) => names[uid]) : [],
+        flags: Object.values(pages),
+        questions: threads.filter((t) => t.lesson === l.id).map((t) => t.id),
+        activities: activities.map((a) => ({ ...a, winner: names[a.winner] || null, mine: a.winner === id })),
+      }
+    })
   const resources = g.resources.map((r) => ({
     ...r,
     ...(m?.positions[r.id] || { page: 1, rev: 0, done: false, segments: {} }),

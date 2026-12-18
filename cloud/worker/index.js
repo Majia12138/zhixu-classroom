@@ -139,7 +139,16 @@ async function run(request, env) {
         const secret = token(32),
           csrf = token(24),
           expires = now() + 28800
-        await db.login({ time: now(), digest, sid: await sha(secret), uid: a.id, gen: a.gen, csrf, expires, gate })
+        await db.login({
+          time: now(),
+          digest,
+          sid: await sha(secret),
+          uid: a.id,
+          gen: a.gen,
+          csrf,
+          expires,
+          gate,
+        })
         return json({ csrf, userId: a.id, roles: [a.role], expiresAt: expires }, 200, {
           "Set-Cookie": "__Host-zhixu=" + secret + "; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800",
         })
@@ -175,8 +184,11 @@ async function run(request, env) {
         check(m, "无此接口", 404)
         const g = lookup(s.groups, Number(m[1])),
           teacher = g.teacher === u.id
-        allow(teacher || g.members[u.id]?.joined)
         const op = m[2] || ""
+        allow(
+          teacher || g.members[u.id]?.joined || (op === "actions/sign" && !get && g.members[u.id]),
+          "请联系老师确认你在班级名单内",
+        )
         if (get && path.startsWith("export/")) {
           allow(teacher)
           const { tasks, reports } = state(s, g, u.id, rev)
@@ -190,6 +202,20 @@ async function run(request, env) {
               ...tasks.map((t) => t.rows.find((a) => a.uid === r.uid)?.points),
             ]),
           ])
+        }
+        if (get && op === "lesson-qr") {
+          allow(teacher)
+          const l = g.lessons[0]
+          allow(
+            l &&
+              !l.closed &&
+              l.signCode &&
+              l.sign_until > now() &&
+              l.id === Number(url.searchParams.get("lesson")),
+            "本次签到已结束",
+            409,
+          )
+          return qr(url.origin + "/web/?checkin=" + [g.id, l.id, l.signCode].join("."))
         }
         if (get && op === "qr") {
           allow(teacher)
@@ -224,6 +250,28 @@ async function run(request, env) {
                 (await env.BUCKET.head(p.file)),
               "附件无效",
             )
+          }
+          if (action === "resources" && p.slides != null) {
+            allow(teacher)
+            const pages = p.slides
+            check(
+              !p.file && Array.isArray(pages) && pages.length >= 1 && pages.length <= 80,
+              "课件页数须为 1 至 80",
+            )
+            check(
+              pages.every(
+                (name) =>
+                  typeof name === "string" &&
+                  name.startsWith(g.id + "_" + u.id + "_") &&
+                  /^\d+_\d+_[0-9a-f]{32}\.jpg$/.test(name),
+              ),
+              "课件页面无效",
+            )
+            const bucket = env.BUCKET
+            const ok = bucket.heads
+              ? await bucket.heads(pages)
+              : (await Promise.all(pages.map((n) => bucket.head(n)))).every(Boolean)
+            check(ok, "课件页面没有上传完整")
           }
           result = write(g, u, action, p)
           g.keys.unshift({ uid: u.id, action, key, result })

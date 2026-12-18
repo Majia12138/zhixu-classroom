@@ -3,6 +3,7 @@ import { ref } from "vue"
 import { BookOpen, Smartphone, ArrowRight, UserRound, LockKeyhole, Eye, EyeOff } from "lucide-vue-next"
 import { api, root } from "./api"
 const qr = ref(false)
+const attending = new URLSearchParams(location.search).has("checkin")
 const props = defineProps<{ cap: any; mobile?: boolean }>()
 const emit = defineEmits(["signed"])
 const name = ref(""),
@@ -60,7 +61,8 @@ function demo(n: string, p: string) {
           <span class="logo"><BookOpen /></span>知序课堂
         </div>
         <h1>Python 编程与<br />数据分析基础</h1>
-        <p>沿着学习路径，和老师一起解决每个问题。</p>
+        <p v-if="mobile">沿着学习路径，和老师一起解决每个问题。</p>
+        <p v-else class="motto">自强不息　知行合一</p>
         <button v-if="!mobile && cap.mobileUrl" class="phone-link" @click="qr = true">
           <Smartphone />手机扫码访问
         </button>
@@ -71,7 +73,9 @@ function demo(n: string, p: string) {
           <p>
             {{
               mode === "login"
-                ? "登录你的课程空间"
+                ? attending
+                  ? "请用学生账号登录，登录后确认课堂签到"
+                  : "登录你的课程空间"
                 : mode === "activate"
                   ? "使用教务管理员提供的激活码设置密码"
                   : "请联系管理员核验身份，领取一次性重置码"

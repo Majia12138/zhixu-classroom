@@ -1,0 +1,549 @@
+/* Loaded exclusively by the desktop Vite entry point. */
+.zx.pc {
+  --ink: #112345;
+  --green: #1259ee;
+  --bg: #f2f6fd;
+  --mint: #eaf2ff;
+  --line: #dfe7f3;
+  --muted: #60718c;
+  --frame: min(1560px, 96.4%);
+  --shadow: 0 3px 14px #183e8110, 0 1px 3px #183e8108;
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  background: linear-gradient(180deg, #ebf2ff 0, #f6f9fe 680px);
+}
+.pc .main {
+  margin: 0;
+}
+.pc main,
+.pc .desk-context,
+.pc .bar-content {
+  width: var(--frame);
+  max-width: none;
+  margin: auto;
+}
+.pc main {
+  padding: 0 0 42px;
+}
+.pc :focus-visible {
+  outline-color: #719fff;
+}
+.pc .card,
+.pc .dialog {
+  border: 1px solid #dfe8f5;
+  box-shadow: var(--shadow);
+  border-radius: 16px;
+}
+.pc :is(.card, .dialog, .hero, .campus-banner, .login-shell) {
+  animation: desk-in 0.26s ease-out;
+}
+@keyframes desk-in {
+  from {
+    opacity: 0.25;
+    translate: 0 5px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.pc .btn {
+  background: linear-gradient(115deg, #1874fc, #124dea);
+  box-shadow: 0 3px 8px #124ee424;
+}
+.pc .btn:hover {
+  background: #053dce;
+  box-shadow: 0 4px 14px #124ee43b;
+}
+.pc button:active {
+  scale: 0.98;
+}
+.pc .soft:hover,
+.pc .demo button:hover {
+  background: #dbe9ff;
+}
+.pc .icon,
+.pc label,
+.pc .ghost,
+.pc .demo button,
+.pc .pill,
+.pc .term,
+.pc .input {
+  color: #485e82;
+}
+.pc :is(input:not([type="checkbox"], [type="radio"]), select, textarea, .input) {
+  border-color: #d6e0ee;
+}
+.pc .input:focus-within {
+  box-shadow: 0 0 0 3px #1263fe1a;
+}
+.pc .veil {
+  background: #071b4266;
+  backdrop-filter: blur(4px);
+}
+.pc .dialog:has(.slide-photo, .deck-preview) {
+  width: min(820px, 100%);
+}
+.pc .tile,
+.pc .step.passed .step-icon,
+.pc .step.current,
+.pc .tabs .active,
+.pc .inbox button.selected,
+.pc .inbox button:hover,
+.pc h2 em,
+.pc .pill.live {
+  color: #1156df;
+  background: var(--mint);
+}
+.pc .current .step-icon,
+.pc .meter > div,
+.pc .results .bar span {
+  background: linear-gradient(90deg, #2388ff, #1d55f1);
+  color: white;
+  transition: width 0.5s;
+}
+.pc .avatar {
+  background: linear-gradient(135deg, #d9f3ff, #cbd9ff);
+  color: #144fae;
+  border: 1px solid #bcd9ff;
+}
+.pc .msg > div,
+.pc .paper,
+.pc .term,
+.pc .pill {
+  background: #f1f6fc;
+}
+.pc .msg.mine > div,
+.pc .callout {
+  background: #e8f2ff;
+  color: #184980;
+}
+.pc .stats > div {
+  background: linear-gradient(110deg, #edf4ff, #f7fbff);
+}
+.pc .stats > div:nth-child(2) {
+  background: #effaf7;
+}
+.pc .stats > div:nth-child(2) h2 {
+  color: #018b76;
+}
+.pc .stats > div:nth-child(3) {
+  background: #f4f1ff;
+}
+.pc .stats > div:nth-child(3) h2 {
+  color: #7152d7;
+}
+.pc .step:hover,
+.pc .line:hover {
+  background: #f6f9ff;
+}
+.pc .page-title {
+  margin: 10px 0 20px;
+}
+.pc .page-title h1 {
+  font-size: 26px;
+}
+.pc .topbar {
+  position: sticky;
+  top: 0;
+  background: #fffffffa;
+  box-shadow: 0 2px 9px #0e35721a;
+  z-index: 24;
+}
+.pc .bar-content,
+.pc .account,
+.pc .course-line {
+  display: flex;
+  align-items: center;
+}
+.pc .bar-content {
+  height: 74px;
+  justify-content: space-between;
+  gap: 14px;
+}
+.pc .brand {
+  font-size: clamp(21px, 1.8vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #0b2052;
+  white-space: nowrap;
+  gap: 7px;
+}
+.pc .seal,
+.pc .splash .logo {
+  display: inline-block;
+  width: 54px;
+  height: 54px;
+  background: white url("./emblem.svg") center/contain no-repeat;
+  border-radius: 50%;
+}
+.pc .topbar nav {
+  flex-direction: row;
+  align-items: center;
+  gap: clamp(10px, 2.4vw, 47px);
+  height: 100%;
+}
+.pc .topbar nav button {
+  position: relative;
+  font-size: clamp(15px, 1.15vw, 19px);
+  color: var(--ink);
+  font-weight: 600;
+  height: 100%;
+  padding: 0 3px;
+  white-space: nowrap;
+  gap: 0;
+  justify-content: center;
+}
+.pc .topbar nav button.active,
+.pc .topbar nav button:hover {
+  color: var(--green);
+  background: transparent;
+}
+.pc .topbar nav button:before {
+  content: "";
+  position: absolute;
+  inset: auto 2px 5px;
+  transform: scaleX(0);
+  height: 4px;
+  border-radius: 4px;
+  background: var(--green);
+  transition: transform 0.18s;
+}
+.pc .topbar nav button.active:before {
+  transform: scaleX(1);
+}
+.pc .topbar nav :is(b, i) {
+  position: absolute;
+  left: 92%;
+  top: 16%;
+  font-size: 10px;
+  padding: 0 5px;
+}
+.pc .topbar nav i,
+.pc .pulse,
+.pc .broadcast i {
+  display: inline-block;
+  background: #10c782;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  animation: radio-pulse 2s infinite;
+}
+@keyframes radio-pulse {
+  60% {
+    box-shadow: 0 0 0 5px #1ceca400;
+  }
+  0% {
+    box-shadow: 0 0 0 0 #1ceca45c;
+  }
+}
+.pc .account {
+  gap: 9px;
+}
+.pc .account .icon {
+  color: var(--ink);
+  padding: 7px;
+}
+.pc .account .icon svg {
+  width: 22px;
+  height: 22px;
+}
+.pc .account .user {
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  padding-left: 17px;
+  margin-left: 5px;
+  font-size: 16px;
+  gap: 8px;
+}
+.pc .user .ellipsis {
+  max-width: 90px;
+}
+.pc .course-line {
+  gap: 16px;
+  height: 62px;
+  color: var(--muted);
+}
+.pc .class-toggle {
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pc .class-toggle svg:first-child {
+  color: var(--green);
+}
+.pc .class-toggle svg:last-child,
+.pc .account .user svg {
+  width: 15px;
+}
+.pc .campus-banner,
+.pc .hero {
+  background:
+    linear-gradient(99deg, #0542c8 0%, #1062ed 36%, #1477f1 51%, #1477f1 53%, #0a6ff245 64%, transparent 74%),
+    url("./hunnan.svg") right 89%/48% auto no-repeat,
+    #1871ed;
+  color: #fff;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.pc .campus-banner:before,
+.pc .hero:after {
+  content: "";
+  position: absolute;
+  inset: auto 40% -55px -8%;
+  height: 130px;
+  z-index: -1;
+  background: repeating-radial-gradient(ellipse at 42% 160%, transparent 0 10px, #a0ddff35 11px 12px);
+  transform: rotate(6deg);
+  mask-image: linear-gradient(90deg, black, transparent);
+}
+.pc .campus-banner {
+  padding: 0 2.8%;
+  height: clamp(108px, 16vh, 180px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  gap: 8px;
+  margin: 16px 0;
+}
+.pc .campus-banner h1 {
+  font-size: clamp(24px, 2.15vw, 38px);
+  letter-spacing: 0;
+}
+.pc .campus-banner button {
+  font-weight: 500;
+  font-size: clamp(14px, 1.1vw, 18px);
+}
+.pc .campus-banner button span {
+  opacity: 0.55;
+  margin: 0 4px;
+}
+.pc .campus-banner button:hover {
+  color: white;
+  text-decoration: underline;
+}
+.pc .broadcast {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  background: #092d77aa;
+  padding: 5px 13px;
+  border-radius: 24px;
+  border: 1px solid #fff9;
+  font-variant-numeric: tabular-nums;
+  color: #78ffd3;
+}
+.pc .broadcast time {
+  color: white;
+}
+.pc .hero {
+  background-image:
+    linear-gradient(99deg, #0542c8 0%, #1062ed 36%, #1174f5ea 46%, #0a6ff265 60%, transparent 73%),
+    url("./hunnan.svg");
+  background-size:
+    100% 100%,
+    auto 140%,
+    auto;
+  background-position:
+    0 0,
+    right 90%,
+    0 0;
+}
+.pc .hero .hero-content {
+  background: linear-gradient(90deg, #0954df 0%, transparent 80%);
+}
+.pc .hero p {
+  color: #eaf7ff;
+  max-width: 66%;
+}
+.pc .hero .btn,
+.pc .hero .eyebrow {
+  background: white;
+  color: var(--green);
+}
+.pc .hero .dot {
+  background: #04bb86;
+}
+.pc .hero .btn:hover {
+  background: #eaf5ff;
+}
+.pc .login {
+  background:
+    radial-gradient(ellipse at 10% 12%, #cde3ff, transparent 58%), linear-gradient(125deg, #f9fbff, #e1ecff);
+}
+.pc .login-shell {
+  box-shadow: 0 24px 84px #16438326;
+  min-height: 610px;
+}
+.pc .splash {
+  background:
+    linear-gradient(175deg, #07379e 2%, #105cea 37%, #136be9 47%, #207de380 59%, transparent 72%),
+    url("./hunnan.svg") center bottom/100% auto no-repeat,
+    #1b6ee5;
+}
+.pc .splash .logo svg {
+  display: none;
+}
+.pc .splash:before {
+  inset: auto 0 0;
+  aspect-ratio: 799/533;
+  background: linear-gradient(180deg, #136be9 0%, transparent 32%);
+}
+.pc .splash h1,
+.pc .splash .brand,
+.pc .splash p {
+  color: white;
+}
+.pc .splash h1 {
+  margin-top: 42px;
+}
+.pc .splash .phone-link {
+  margin-top: 18px;
+  border: 1px solid #ffffff99;
+  background: #05379070;
+  color: white;
+}
+.pc .splash .phone-link:hover {
+  background: #063091;
+}
+.pc .splash:after {
+  content: "东北大学 · 浑南校区";
+  position: absolute;
+  bottom: 15px;
+  right: 20px;
+  padding: 3px 12px;
+  color: #fff;
+  background: #0b204c91;
+  border-radius: 20px;
+  font-size: 12px;
+}
+.pc .scan-error {
+  color: #bd361d;
+}
+@media (max-height: 800px) {
+  .pc .bar-content {
+    height: 62px;
+  }
+  .pc .campus-banner {
+    margin: 12px 0;
+    height: 100px;
+  }
+}
+@media (max-width: 1120px) {
+  .pc .topbar nav {
+    gap: 15px;
+  }
+  .pc .bar-content {
+    gap: 8px;
+  }
+  .pc .account .user .ellipsis,
+  .pc .account .user svg {
+    display: none;
+  }
+  .pc .account .user {
+    padding-left: 9px;
+  }
+  .pc .account {
+    gap: 3px;
+  }
+  .pc .campus-banner {
+    background-size:
+      100% 100%,
+      50% auto,
+      auto;
+  }
+}
+@media (max-width: 920px) {
+  .pc .bar-content {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 0;
+    padding-top: 5px;
+  }
+  .pc .seal {
+    width: 41px;
+    height: 41px;
+  }
+  .pc .topbar nav {
+    order: 3;
+    gap: 12px;
+    width: 100%;
+    overflow: auto;
+    height: 45px;
+    justify-content: space-between;
+  }
+  .pc .topbar nav button {
+    font-size: 14px;
+  }
+  .pc .course-line small {
+    display: none;
+  }
+  .pc .campus-banner {
+    background-image: linear-gradient(90deg, #074ddc 3%, #075aedcc 55%, #07285524), url("./hunnan.svg");
+  }
+  .pc .campus-banner .inline {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .pc .hero {
+    background-size:
+      100% 100%,
+      auto 112%,
+      auto;
+  }
+}
+@media (max-width: 760px) {
+  .pc .login-shell {
+    min-height: 0;
+    grid-template-columns: 1fr;
+  }
+  .pc .splash:after {
+    display: none;
+  }
+  .pc .splash {
+    background: #1358db;
+  }
+  .pc .splash h1 {
+    margin: 10px 0;
+    font-size: 23px;
+  }
+  .pc .campus-banner {
+    height: auto;
+    min-height: 125px;
+    background-size:
+      100% 100%,
+      auto 155%;
+    padding: 12px;
+  }
+  .pc .campus-banner h1 {
+    font-size: 20px;
+  }
+  .pc .broadcast {
+    font-size: 12px;
+    padding: 1px 8px;
+  }
+  .pc .account .icon {
+    display: inline-flex;
+  }
+  .pc .course-line {
+    gap: 6px;
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 0;
+  }
+  .pc .course-line .ellipsis {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc *,
+  .pc *:before,
+  .pc *:after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

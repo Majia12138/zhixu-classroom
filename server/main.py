@@ -41,6 +41,9 @@ from .db import (
     Course,
     Group,
     Identifier,
+    Lesson,
+    LessonPass,
+    SlideDeck,
     Member,
     Message,
     Report,
@@ -140,14 +143,17 @@ def identity(request: Request, db=Depends(database)):
     return user
 
 
-def group(db, cid, user, writing=False):
+def group(db, cid, user, writing=False, allow_roster=False):
     q = db.query(Group).filter_by(id=cid)
     g = (q.with_for_update() if writing else q).first()
     require(
         g
         and (
             g.teacher == user.id
-            or db.query(Member).filter_by(cid=cid, uid=user.id, joined=True).first()
+            or db.query(Member)
+            .filter_by(cid=cid, uid=user.id)
+            .filter((Member.joined == True) | allow_roster)
+            .first()
         )
     )
     return g
@@ -377,7 +383,7 @@ async def action(
     u=Depends(identity),
     db=Depends(database),
 ):
-    g = group(db, cid, u, True)
+    g = group(db, cid, u, True, allow_roster=op == "sign")
     key = request.headers.get("idempotency-key", "")
     check(0 < len(key) <= 100, "缺少请求编号")
     digest = sha(op + json.dumps(p, sort_keys=True))
@@ -461,6 +467,24 @@ def qr(request: Request, cid: int, u=Depends(identity), db=Depends(database)):
     return qr_png(public_root(request) + "/m/?join=" + g.invite)
 
 
+@app.get(classes + "/lesson-qr")
+def lesson_qr(
+    request: Request, cid: int, lesson: int, u=Depends(identity), db=Depends(database)
+):
+    g = group(db, cid, u)
+    require(g.teacher == u.id)
+    current = lookup(db, Lesson, lesson, cid=cid)
+    entry = db.get(LessonPass, lesson)
+    require(
+        entry and not current.closed and now() < current.sign_until,
+        "本次签到已结束",
+        409,
+    )
+    response = qr_png(public_root(request) + f"/web/?checkin={cid}.{lesson}.{entry.code}")
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 @app.post(classes + "/upload")
 async def upload(cid: int, file: UploadFile, u=Depends(identity), db=Depends(database)):
     g = group(db, cid, u)
@@ -469,7 +493,7 @@ async def upload(cid: int, file: UploadFile, u=Depends(identity), db=Depends(dat
     check(
         suffix
         in (
-            [".mp4", ".pptx", ".txt", ".pdf", ".docx"]
+            [".mp4", ".pptx", ".txt", ".pdf", ".docx", ".jpg"]
             if u.id == g.teacher
             else [".pdf", ".docx"]
         ),
@@ -478,6 +502,13 @@ async def upload(cid: int, file: UploadFile, u=Depends(identity), db=Depends(dat
     name = f"{cid}_{u.id}_{secrets.token_hex(16)}{suffix}"
     content = await file.read(50 * 1024 * 1024 + 1)
     check(0 < len(content) <= 50 * 1024 * 1024, "文件须在 50 MB 以内")
+    if suffix == ".jpg":
+        check(
+            len(content) <= 2097152
+            and content.startswith(b"\xff\xd8\xff")
+            and content.endswith(b"\xff\xd9"),
+            "课件页面格式不正确或超过 2 MB",
+        )
     (DATA / name).write_bytes(content)
     return dict(file=name)
 
@@ -497,25 +528,55 @@ async def resource(cid: int, p: dict, u=Depends(identity), db=Depends(database))
         ),
         "附件无效",
     )
-    db.add(
-        Resource(
-            cid=cid,
-            title=field(p, "title"),
-            node=p["node"],
-            body=field(p, "body", 20000),
-            file=f or None,
-            author=u.id,
+    pages = p.get("slides")
+    if pages is not None:
+        check(
+            not f and isinstance(pages, list) and 1 <= len(pages) <= 80,
+            "课件页数须为 1 至 80",
         )
+        for page in pages:
+            check(
+                isinstance(page, str)
+                and re.fullmatch(rf"{cid}_{u.id}_[0-9a-f]{{32}}\.jpg", page)
+                and (DATA / page).is_file(),
+                "课件页面无效",
+            )
+    item = Resource(
+        cid=cid,
+        title=field(p, "title"),
+        node=p["node"],
+        author=u.id,
+        file=f or None,
+        body="\n---\n".join(f"第 {i + 1} 页" for i in range(len(pages)))
+        if pages
+        else field(p, "body", 20000),
     )
+    db.add(item)
+    db.flush()
+    rid = item.id
+    if pages:
+        db.add(SlideDeck(asset=rid, pages=pages))
     db.commit()
     await notify(cid)
-    return {}
+    return {"id": rid}
 
 
 @app.get(classes + "/files/{name}")
 def download(cid: int, name: str, u=Depends(identity), db=Depends(database)):
     g = group(db, cid, u)
     require(Path(name).name == name and name.startswith(str(cid) + "_"))
+    if name.endswith(".jpg"):
+        decks = db.query(SlideDeck).join(Resource).filter(Resource.cid == cid)
+        require(any(name in deck.pages for deck in decks))
+        require((DATA / name).is_file(), "页面不存在", 404)
+        return FileResponse(
+            DATA / name,
+            media_type="image/jpeg",
+            headers={
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "private, no-store",
+            },
+        )
     if not db.query(Resource).filter_by(cid=cid, file=name).first():
         q = (
             db.query(Submission)

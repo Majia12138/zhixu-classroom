@@ -43,6 +43,7 @@ export function bindings(call, hashes) {
       await call("put", { name, data: base64(bytes) })
     },
     head: name => call("head", { name }),
+    heads: names => call("heads", { names }),
     async get(name, { range }) {
       const row = await call("get", { name })
       if (!row) return null

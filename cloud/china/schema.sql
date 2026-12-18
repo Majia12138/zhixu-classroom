@@ -64,6 +64,11 @@ BEGIN
       DELETE FROM zhixu.throttle WHERE id=args->>'key';
     WHEN 'put' THEN
       INSERT INTO zhixu.files VALUES(args->>'name', decode(args->>'data','base64'));
+    WHEN 'heads' THEN
+      RETURN to_jsonb(NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(args->'names') AS pages(filename)
+        WHERE NOT EXISTS (SELECT 1 FROM zhixu.files WHERE name=pages.filename)
+      ));
     WHEN 'head' THEN
       RETURN to_jsonb(EXISTS(SELECT 1 FROM zhixu.files WHERE name=args->>'name'));
     WHEN 'get' THEN

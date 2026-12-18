@@ -6,6 +6,10 @@
 
 在[腾讯云控制台](https://tcb.cloud.tencent.com/dev)完成账号实名认证、服务条款与服务角色授权。核对套餐显示免费体验版、应付 0 元且未开启自动续费或按量付费。任何一项不确定时暂停。不要运行 tcb env create。检查[体验版额度](https://cloud.tencent.com/document/product/876/127357)与[默认域名限制](https://docs.cloudbase.net/service/alias)。默认域名会出现访问确认页，仅可供开发测试。配额耗尽、活动到期、环境回收或访问风控都可能中断服务。请勿导入真实学生数据。
 
+## 从 1.3.1 更新到 1.4.0
+
+先在已配置的环境执行 `schema.sql` 中的 `CREATE OR REPLACE FUNCTION public.zhixu_classroom` 与对应授权语句，在事务中为已存在的数据库函数增加 `heads` 分支，用于批量确认课件页已上传。此版本无须重新建表、重新初始化账号或更换服务端密钥。构建并发布同名的 HTTP 云函数，保留原环境变量。课件照片按页存入现有私有附件表。原手机入口沿用 1.3.1 的静态文件。
+
 ## 离线验证与打包
 
 在 Windows 项目根目录运行以下命令。需要 Node.js 24、项目的 Python 虚拟环境和已构建的双端页面。

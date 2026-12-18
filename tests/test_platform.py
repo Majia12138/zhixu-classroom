@@ -149,12 +149,30 @@ def test_discussion():
 
 
 def test_attendance_draw_race():
-    act(t, "start", dict(title="测试课堂", minutes=10))
+    act(t, "start", dict(title="测试课堂", minutes=10, checkin="qr"))
     live = state(s)["live"]
     data = dict(lesson=live["id"], prompt="抢答题")
+    assert "signCode" not in live and "roster" not in live
+    code = state(t)["live"]["signCode"]
+    qr = C + "/lesson-qr?lesson=" + str(live["id"])
+    assert t.get(qr).headers["content-type"] == "image/png"
+    assert s.get(qr).status_code == 403
+    act(s, "sign", data, 403)
+    act(s, "sign", dict(data, code="INVALID"), 403)
     for user in [s, b, s]:
-        act(user, "sign", data)
+        act(user, "sign", dict(data, code=code.lower()))
+    assert len([r for r in state(t)["live"]["roster"] if r["at"]]) == 2
     assert state(t)["live"]["signs"] == 2
+    act(t, "poll", dict(data, question="进度如何", options=["跟得上", "请慢些"]))
+    poll = state(s)["live"]["polls"][0]
+    vote = dict(data, poll=poll["id"], choice=0)
+    act(s, "vote", vote)
+    act(s, "vote", vote, 409)
+    act(b, "finishPoll", vote, 403)
+    assert state(t)["live"]["polls"][0]["counts"] == [1, 0]
+    assert "votes" not in state(b)["live"]["polls"][0]
+    act(t, "finishPoll", vote)
+    act(b, "vote", vote, 409)
     for _ in range(2):
         act(t, "draw", data)
     assert len({a["winner"] for a in state(t)["live"]["activities"]}) == 2
@@ -173,6 +191,40 @@ def test_attendance_draw_race():
         assert sorted(pool.map(buzz, [s, b])) == [200, 409]
     act(t, "end", data)
     assert not state(s)["live"]
+    assert t.get(qr).status_code == 409
+    act(s, "sign", dict(data, code=code), 409)
+
+
+def test_presentation_upload_and_sync():
+    jpg = b"\xff\xd8\xffx\xff\xd9"
+
+    def put(user, data=jpg):
+        return user.post(
+            C + "/upload", files={"file": ("page.jpg", data, "image/jpeg")}
+        )
+
+    assert put(s).status_code == 422
+    assert put(t, b"wrong").status_code == 422
+    pages = [put(t).json()["file"] for _ in range(2)]
+    url = C + "/files/" + pages[0]
+    assert s.get(url).status_code == 403
+    doc = dict(node="clean", title="计算均值", slides=pages)
+    assert (
+        t.post(C + "/resources", json=dict(doc, slides=["../abc.jpg"])).status_code
+        == 422
+    )
+    rid = t.post(C + "/resources", json=doc).json()["id"]
+    assert s.get(url).headers["content-type"] == "image/jpeg"
+    act(t, "start", dict(title="按页投放"))
+    lesson = state(t)["live"]["id"]
+    params = dict(lesson=lesson, asset=rid)
+    act(b, "project", params, 403)
+    act(t, "project", params)
+    act(t, "page", dict(lesson=lesson, page=2))
+    assert state(s)["live"]["page"] == 2
+    act(t, "page", dict(lesson=lesson, page=3), 422)
+    act(t, "end", params)
+    assert state(s)["history"][0]["asset"] == rid
 
 
 def test_assignment_grade_feedback():
@@ -234,7 +286,7 @@ def test_permissions_and_reports():
 
 
 def test_teaching_slide_feedback_and_history():
-    res = state(t)["resources"][0]
+    res = next(a for a in state(t)["resources"] if not a.get("slides"))
     act(t, "start", dict(title="同步课堂", minutes=10, asset=res["id"]))
     lid = state(s)["live"]["id"]
     act(t, "page", dict(lesson=lid, page=2))

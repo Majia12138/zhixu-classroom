@@ -22,17 +22,31 @@ export function qr(url) {
 export async function upload(g, u, file, bucket) {
   const suffix = file?.name?.toLowerCase().match(/\.[a-z0-9]+$/)?.[0]
   check(
-    (u.id === g.teacher ? [".txt", ".pdf", ".mp4", ".docx", ".pptx"] : [".docx", ".pdf"]).includes(suffix),
+    (u.id === g.teacher ? [".txt", ".pdf", ".mp4", ".docx", ".pptx", ".jpg"] : [".docx", ".pdf"]).includes(
+      suffix,
+    ),
     "文件类型不受支持",
   )
   check(file.size > 0 && file.size <= 50 * 1024 * 1024, "文件须在 50 MB 以内")
+  if (suffix === ".jpg") {
+    check(file.size <= 2097152, "课件页面超过 2 MB")
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    check(
+      bytes[0] === 255 &&
+        bytes[1] === 216 &&
+        bytes[2] === 255 &&
+        bytes.at(-2) === 255 &&
+        bytes.at(-1) === 217,
+      "课件页面格式不正确",
+    )
+  }
   const name = g.id + "_" + u.id + "_" + token() + suffix
   await bucket.put(name, file.stream())
   return { file: name }
 }
 export async function download(g, u, name, bucket, request) {
   allow(
-    g.resources.some((a) => a.file === name) ||
+    g.resources.some((a) => a.file === name || a.slides?.includes(name)) ||
       g.tasks.some((t) => t.rows.some((r) => r.file === name && (g.teacher === u.id || r.uid === u.id))),
   )
   const file = await bucket.get(name, { range: request.headers })
@@ -41,9 +55,14 @@ export async function download(g, u, name, bucket, request) {
     "cache-control": "private, no-store",
     "x-content-type-options": "nosniff",
     "accept-ranges": "bytes",
-    "content-type": name.endsWith(".mp4") ? "video/mp4" : "application/octet-stream",
+    "content-type": name.endsWith(".mp4")
+      ? "video/mp4"
+      : name.endsWith(".jpg")
+        ? "image/jpeg"
+        : "application/octet-stream",
   }
-  if (!name.endsWith(".mp4")) h["content-disposition"] = 'attachment; filename="' + name + '"'
+  if (!name.endsWith(".mp4") && !name.endsWith(".jpg"))
+    h["content-disposition"] = 'attachment; filename="' + name + '"'
   const r = file.range
   if (r && r.offset != null && r.length != null) {
     h["content-range"] = "bytes " + r.offset + "-" + (r.offset + r.length - 1) + "/" + file.size

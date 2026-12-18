@@ -33,6 +33,7 @@ import Admin from "./Admin.vue"
 import "./style.css"
 
 const props = defineProps<{ mobile?: boolean }>()
+const desktop = inject<any>("desktop", null)
 const flash: any = inject("flash")
 const initError = ref(""),
   me = ref<any>(),
@@ -46,6 +47,35 @@ const view = ref("首页"),
   modal = ref(""),
   invite = ref(new URLSearchParams(location.search).get("join") || ""),
   joinInfo = ref<any>()
+// Preserve the session link through sign-in or first activation, then remove it.
+const checkin = ref(
+  new URLSearchParams(location.search).get("checkin")?.match(/^(\d+)\.(\d+)\.([a-f0-9]{8})$/i),
+)
+const checkinError = ref("")
+function dismissCheckin() {
+  checkin.value = null
+  const url = new URL(location.href)
+  url.searchParams.delete("checkin")
+  history.replaceState(history.state, "", url)
+  modal.value = ""
+}
+async function attend() {
+  if (!checkin.value) return
+  const [, group, lesson, code] = checkin.value
+  checkinError.value = ""
+  await run(async () => {
+    try {
+      await api("/classes/" + group + "/actions/sign", { lesson: Number(lesson), code })
+      me.value = await api("/auth/me")
+      await select(Number(group))
+      dismissCheckin()
+      go("互动课堂")
+      flash("已签到，正在跟随教师", "success")
+    } catch (e: any) {
+      checkinError.value = e.message || "签到未完成，请检查网络再试"
+    }
+  })
+}
 const talking = ref(0),
   task = ref(0),
   target = ref<any>(null),
@@ -122,7 +152,9 @@ function learn(k: string) {
   go(teacher.value ? "课程管理" : "学习路径")
   node.value = k
 }
-function assign(uid?: number, k?: string) {
+const quickTest = ref(false)
+function assign(uid?: number, k?: string, quiz = false) {
+  quickTest.value = quiz
   go("作业测验")
   target.value = uid
   node.value = k || ""
@@ -256,8 +288,18 @@ async function init() {
       go("教务管理")
       return
     }
-    await select(me.value.classes[0]?.id || 0)
-    if (!teacher.value && (invite.value || !cid.value)) modal.value = "加入班级"
+    const scanned =
+      !teacher.value && checkin.value && me.value.classes.find((c: any) => c.id === Number(checkin.value[1]))
+    await select(scanned?.id || me.value.classes[0]?.id || 0)
+    if (teacher.value && checkin.value) {
+      dismissCheckin()
+      flash("教师账号无需签到，请让学生使用本人账号扫码", "success")
+    }
+    if (!teacher.value && checkin.value) {
+      if (scanned) go("互动课堂")
+      checkinError.value = ""
+      modal.value = "课堂签到"
+    } else if (!teacher.value && (invite.value || !cid.value)) modal.value = "加入班级"
   } catch (e: any) {
     if (e.message !== "请先登录") initError.value = "暂时无法加载课程，请检查网络后重试"
   }
@@ -339,7 +381,10 @@ provide("course", {
   learn,
   assign,
   talking,
+  quickTest,
   task,
+  online,
+  nav,
   target,
   context,
   node,
@@ -350,14 +395,15 @@ provide("course", {
 })
 </script>
 <template>
-  <div class="zx" :class="{ h5: mobile }">
+  <div class="zx" :class="{ h5: mobile, pc: !!desktop }">
     <div v-if="!ready" class="loading">正在打开知序课堂…</div>
     <div v-else-if="initError" class="loading">
       {{ initError }}<button class="btn" @click="init">重试</button>
     </div>
     <Login v-else-if="!me" :cap="cap" :mobile="mobile" @signed="init" />
     <template v-else>
-      <aside class="side">
+      <component v-if="desktop" :is="desktop.DeskHeader" />
+      <aside class="side" v-else>
         <div class="brand">
           <span class="logo"><BookOpen /></span>知序课堂
         </div>
@@ -388,7 +434,7 @@ provide("course", {
         </div>
       </aside>
       <section class="main">
-        <header>
+        <header v-if="!desktop">
           <button class="mobile-avatar avatar" @click="modal = '个人中心'">{{ me.name[0] }}</button><span
             class="head-course"
             >Python 编程与数据分析基础</span
@@ -420,17 +466,37 @@ provide("course", {
           </div>
           <div v-else-if="!d" class="loading">加载课程中…</div>
           <Study v-else-if="['首页', '学习路径', '课程管理'].includes(view)" :key="view" />
+          <component v-else-if="desktop && view === '互动课堂'" :is="desktop.DeskRoom" />
           <Talk v-else-if="['互动课堂', '答疑讨论'].includes(view)" :key="view" />
           <Tasks v-else-if="view === '作业测验'" />
           <Reports v-else />
         </main>
       </section>
-      <div class="veil" v-if="modal" @click.self="modal = ''">
+      <div class="veil" v-if="modal" @click.self="modal === '课堂签到' ? dismissCheckin() : (modal = '')">
         <section class="dialog stack">
           <div class="row">
             <h2>{{ modal }}</h2>
-            <button class="icon" @click="modal = ''"><X /></button>
+            <button class="icon" @click="modal === '课堂签到' ? dismissCheckin() : (modal = '')">
+              <X />
+            </button>
           </div>
+          <template v-if="modal === '课堂签到' && checkin">
+            <div class="callout">
+              <strong
+                >{{ me.name }} ·
+                {{ me.classes.find((c: any) => c.id === Number(checkin[1]))?.name || "扫码进入班级" }}</strong
+              >
+              <p v-if="cid === Number(checkin[1]) && d?.live?.id === Number(checkin[2])">
+                {{ d.live.title }} · {{ d.teacher }}
+              </p>
+              <p>请确认使用本人账号。已在教师名单内的学生首次签到时会同时加入班级。</p>
+            </div>
+            <p v-if="checkinError" role="alert" class="scan-error">{{ checkinError }}</p>
+            <button class="btn" :disabled="busy" @click="attend">
+              {{ busy ? "正在签到…" : "确认签到并进入课堂" }}
+            </button>
+            <button class="link" @click="dismissCheckin">取消</button>
+          </template>
           <template v-if="modal === '手机访问'"
             ><div class="center">
               <img class="qr" :src="root + '/mobile-qr'" />

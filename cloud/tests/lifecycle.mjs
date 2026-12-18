@@ -5,7 +5,10 @@ import { token } from "../worker/core.js"
 
 export async function lifecycle(t, app, env) {
   const codes = Object.fromEntries(
-    ["admin", "T1001", ...Array.from({ length: 6 }, (_, i) => String(2026001 + i))].map((id) => [id, token()]),
+    ["admin", "T1001", ...Array.from({ length: 6 }, (_, i) => String(2026001 + i))].map((id) => [
+      id,
+      token(),
+    ]),
   )
   const digests = {}
   for (let [n, c] of Object.entries(codes)) digests[n] = await sha(c)
@@ -102,9 +105,27 @@ export async function lifecycle(t, app, env) {
     assert.equal((await student.state()).threads.length, 2)
   })
   await t.test("Attendance, slide feedback, simultaneous buzz, review", async () => {
-    await teacher.act("start", { title: "数据清洗", asset: 4 })
-    const lesson = (await teacher.state()).live.id
-    await Promise.all([student.act("sign", { lesson }), other.act("sign", { lesson })])
+    await teacher.act("start", { title: "数据清洗", asset: 4, checkin: "qr" })
+    const { id: lesson, signCode: code } = (await teacher.state()).live
+    const publicLive = (await student.state()).live
+    assert.equal(publicLive.signCode, undefined)
+    assert.equal(publicLive.roster, undefined)
+    const scan = "classes/1/lesson-qr?lesson=" + lesson
+    await student.send(scan, undefined, 403)
+    assert.match(await (await teacher.send(scan)).text(), /<svg/)
+    await student.act("sign", { lesson }, 403)
+    await student.act("sign", { lesson, code: "invalid" }, 403)
+    await Promise.all([student.act("sign", { lesson, code }), other.act("sign", { lesson, code })])
+    await student.act("sign", { lesson, code })
+    assert.equal((await teacher.state()).live.roster.filter((r) => r.at).length, 2)
+    await teacher.act("poll", { lesson, question: "跟得上吗？", options: ["是", "否"] })
+    const { id: poll } = (await student.state()).live.polls[0]
+    await student.act("vote", { lesson, poll, choice: 0 })
+    await student.act("vote", { lesson, poll, choice: 1 }, 409)
+    assert.deepEqual((await teacher.state()).live.polls[0].counts, [1, 0])
+    assert.equal((await other.state()).live.polls[0].votes, undefined)
+    await teacher.act("finishPoll", { lesson, poll })
+    await other.act("vote", { lesson, poll, choice: 1 }, 409)
     await teacher.act("page", { lesson, page: 2 })
     await other.act("mark", { lesson, page: 2, kind: "saved", on: true })
     await teacher.act("draw", { lesson, prompt: "如何处理缺失值？" })
@@ -122,6 +143,8 @@ export async function lifecycle(t, app, env) {
     assert.equal(answers[0] + answers[1], 1)
     await teacher.act("end", { lesson })
     assert.equal((await other.state()).history[0].flags[0].saved, 1)
+    await teacher.send(scan, undefined, 409)
+    await student.act("sign", { lesson, code }, 409)
   })
   await t.test("Targeted exercise, grading, notifications, mastery and exports", async () => {
     const q = (await teacher.state()).bank.filter((q) => q.node === "clean")
@@ -151,6 +174,26 @@ export async function lifecycle(t, app, env) {
     await student.send("classes/1/files/" + file, undefined, 403)
     await teacher.send("classes/1/resources", { node: "clean", body: "复习", title: "课堂讲义", file })
     assert.equal(await (await student.send("classes/1/files/" + file)).text(), "%PDF-1.6")
+  })
+  await t.test("Slide photos, private scope, on-air projection and page bounds", async () => {
+    const form = new FormData()
+    form.append("file", new File([new Uint8Array([255, 216, 255, 1, 255, 217])], "p.jpg"))
+    await student.send("classes/1/upload", form, 422)
+    const first = (await teacher.send("classes/1/upload", form)).file
+    await student.send("classes/1/files/" + first, undefined, 403)
+    const second = (await teacher.send("classes/1/upload", form)).file
+    const doc = { title: "投影一", node: "clean", slides: [first, second] }
+    await teacher.send("classes/1/resources", { ...doc, slides: ["../bad.jpg"] }, 422)
+    const { id: asset } = await teacher.send("classes/1/resources", doc)
+    assert.equal((await student.send("classes/1/files/" + first)).headers.get("content-type"), "image/jpeg")
+    await teacher.act("start", { title: "放映测试" })
+    const { id: lesson } = (await teacher.state()).live
+    await student.act("project", { lesson, asset }, 403)
+    await teacher.act("project", { lesson, asset })
+    await teacher.act("page", { lesson, page: 2 })
+    assert.equal((await student.state()).live.page, 2)
+    await teacher.act("page", { lesson, page: 3 }, 422)
+    await teacher.act("end", { lesson })
   })
   await t.test("Enrollment, invitation, XLSX, phone and revocation", async () => {
     const { code } = await admin.send("admin/add", { role: "student", name: "学生", number: "0088", cid: 1 })

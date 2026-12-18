@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-vue-next"
 import { api, root, dt, pct, answer, dateInput, stamp } from "./api"
-const { me, d, teacher, task, act, base, run, load, target, node, time, chat, go, assign, flash } =
+const { me, d, teacher, quickTest, task, act, base, run, load, target, node, time, chat, go, assign, flash } =
   inject<any>("course")
 const current = computed(() => d.value.tasks.find((t: any) => t.id === task.value))
 const uid = ref(0),
@@ -54,14 +54,15 @@ function reset() {
   const k = node.value || "clean"
   form.value = {
     title: target.value ? d.value.nodes[k][0] + " · 专项补练" : "",
-    kind: target.value ? "补练" : "作业",
+    kind: target.value ? "补练" : quickTest.value ? "测验" : "作业",
     instructions: "",
     retry: true,
     questions: node.value ? d.value.bank.filter((q: any) => q.node === k).map((q: any) => ({ ...q })) : [],
-    deadline: dateInput(time.value + 86400 * 3),
+    deadline: dateInput(time.value + (quickTest.value ? 600 : 86400 * 3)),
     opens: "",
     uid: target.value || null,
   }
+  quickTest.value = false
   question.value = { node: k, text: "", correct: 0, points: 10, choices: ["", "", ""], explain: "" }
 }
 watch(

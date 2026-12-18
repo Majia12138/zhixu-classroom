@@ -89,10 +89,14 @@ export function write(g, u, op, p) {
     g.resources.unshift({
       id: ++g.seq,
       node: p.node,
-      body: field(p, "body", 20000),
+      slides: p.slides || null,
+      body: p.slides
+        ? p.slides.map((_, i) => "第 " + (i + 1) + " 页").join("\n---\n")
+        : field(p, "body", 20000),
       title: field(p, "title"),
       file: p.file || null,
     })
+    return { id: g.seq }
   } else if (op === "reading") {
     allow(m)
     const a = lookup(g.resources, p.asset),
@@ -202,12 +206,39 @@ export function write(g, u, op, p) {
       round: 1,
       page: 1,
       attendees: [],
+      signCode: p.checkin === "qr" ? token(4).toUpperCase() : null,
+      signedAt: {},
       marks: [],
       activities: [],
     }
     g.lessons.unshift(l)
     studentIds(g).forEach((uid) => inform(g, uid, "lesson", l.id, "老师已开课 · " + l.title))
-  } else if (["sign", "mark", "end", "page", "draw", "race", "buzz", "resetDraw"].includes(op)) {
+  } else if (["poll", "vote", "finishPoll"].includes(op)) {
+    const l = live()
+    const polls = (l.polls ??= [])
+    const current = polls[0]
+    if (op === "poll") {
+      allow(teacher)
+      conflict(!current || current.ended, "请先结束上一次投票")
+      check(
+        Array.isArray(p.options) && p.options.length >= 2 && p.options.length <= 6,
+        "请设置 2 至 6 个选项",
+      )
+      const options = p.options.map((choice) => field({ choice }, "choice", 60))
+      check(new Set(options).size === options.length, "选项不可重复")
+      polls.unshift({ id: ++g.seq, question: field(p, "question", 160), options, votes: {}, ended: false })
+    } else {
+      conflict(current && !current.ended && current.id === p.poll, "投票已结束")
+      if (op === "finishPoll") {
+        allow(teacher)
+        current.ended = true
+      } else {
+        allow(m && l.attendees.includes(id), "请先签到")
+        conflict(current.votes[id] == null, "已经投过票")
+        current.votes[id] = int(p.choice, 0, current.options.length - 1)
+      }
+    }
+  } else if (["sign", "mark", "end", "page", "draw", "race", "buzz", "resetDraw", "project"].includes(op)) {
     const l = live()
     if (op === "mark") {
       allow(m)
@@ -225,6 +256,14 @@ export function write(g, u, op, p) {
       allow(m)
       if (!l.attendees.includes(id)) {
         conflict(time < l.sign_until, "签到时间已过")
+        allow(m.joined || l.signCode)
+        if (l.signCode)
+          allow(
+            field(p, "code", 12, true).toUpperCase() === l.signCode,
+            "请扫描教师展示的本节课二维码，或在电脑端输入正确的签到码",
+          )
+        m.joined = true
+        ;(l.signedAt ??= {})[id] = time
         l.attendees.push(id)
       }
     } else if (op === "buzz") {
@@ -238,6 +277,10 @@ export function write(g, u, op, p) {
       if (op === "end") {
         l.closed = time
         for (const t of g.threads) if (t.lesson === l.id) t.closed = true
+      } else if (op === "project") {
+        conflict(!l.asset, "课堂已有课件，请刷新")
+        l.asset = lookup(g.resources, p.asset).id
+        l.page = 1
       } else if (op === "page") l.page = page(l.asset)
       else if (op === "resetDraw") l.round++
       else {

@@ -9,6 +9,10 @@ from .db import (
     Attendance,
     Grade,
     Lesson,
+    LessonPass,
+    LessonPoll,
+    SlideDeck,
+    Identifier,
     Member,
     Message,
     Notice,
@@ -247,8 +251,23 @@ def lesson_details(db, g, user, names, threads):
     )
     ids = [l.id for l in recent]
     attendance = defaultdict(list)
+    times = defaultdict(dict)
+    roster = []
+    if teacher:
+        roster = (
+            db.query(Account.id, Account.name, Identifier.value)
+            .join(Member, Member.uid == Account.id)
+            .outerjoin(
+                Identifier,
+                (Identifier.uid == Account.id) & (Identifier.kind == "school"),
+            )
+            .filter(Member.cid == g.id)
+            .order_by(Account.id)
+            .all()
+        )
     for a in db.query(Attendance).filter(Attendance.lesson.in_(ids)):
         attendance[a.lesson].append(a.uid)
+        times[a.lesson][a.uid] = a.created
     pages = defaultdict(dict)
     marks = db.query(SlideMark).filter(SlideMark.lesson.in_(ids))
     if not teacher:
@@ -280,12 +299,32 @@ def lesson_details(db, g, user, names, threads):
     history = []
     for lesson in recent:
         signs = attendance[lesson.id]
+        rec_polls = []
+        for poll in (
+            db.query(LessonPoll)
+            .filter_by(lesson=lesson.id)
+            .order_by(LessonPoll.id.desc())
+        ):
+            rec_polls.append(
+                dict(
+                    id=poll.id,
+                    question=poll.question,
+                    options=poll.options,
+                    ended=bool(lesson.closed or poll.ended),
+                    mine=poll.votes.get(str(user.id)),
+                    counts=[
+                        list(poll.votes.values()).count(i)
+                        for i in range(len(poll.options))
+                    ],
+                )
+            )
         rec = dict(
             id=lesson.id,
             title=lesson.title,
             opened=lesson.opened,
             closed=lesson.closed,
             sign_until=lesson.sign_until,
+            polls=rec_polls,
             signs=len(signs),
             signed=user.id in signs,
             present=[names[u] for u in signs if u in names] if teacher else [],
@@ -300,7 +339,16 @@ def lesson_details(db, g, user, names, threads):
                 if t["lesson"] == lesson.id and t["scope"] == "class"
             ],
         )
+        if teacher:
+            rec["roster"] = [
+                dict(uid=uid, name=name, number=number, at=times[lesson.id].get(uid))
+                for uid, name, number in roster
+            ]
         if lesson.closed is None:
+            entry = db.get(LessonPass, lesson.id)
+            rec["requiresCode"] = bool(entry)
+            if teacher and entry and now() < lesson.sign_until:
+                rec["signCode"] = entry.code
             live = rec
         else:
             history.append(rec)
@@ -323,6 +371,10 @@ def snapshot(db, g, user):
         if not teacher
         else {}
     )
+    decks = {
+        d.asset: d.pages
+        for d in db.query(SlideDeck).join(Resource).filter(Resource.cid == g.id)
+    }
     resources = []
     for a in db.query(Resource).filter_by(cid=g.id).order_by(Resource.id.desc()):
         p = positions.get(a.id)
@@ -331,6 +383,7 @@ def snapshot(db, g, user):
                 id=a.id,
                 title=a.title,
                 body=a.body,
+                slides=decks.get(a.id),
                 file=a.file,
                 node=a.node,
                 rev=p.rev if p else 0,

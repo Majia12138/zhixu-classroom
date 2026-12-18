@@ -5,6 +5,7 @@ import os
 import socket
 import sys
 import tempfile
+from zipfile import ZipFile, ZIP_DEFLATED
 import threading
 import time
 from pathlib import Path
@@ -100,6 +101,32 @@ def click(p, label):
     p.get_by_text(label, exact=True).first.click()
 
 
+def sample_deck():
+    # Minimal two-page OOXML fixture. Only the isolated browser test uploads it.
+    path = OUT / "sample.pptx"
+    ns = 'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+    with ZipFile(path, "w", ZIP_DEFLATED) as z:
+        z.writestr(
+            "ppt/presentation.xml",
+            f'<p:presentation {ns}><p:sldIdLst><p:sldId id="256" r:id="rId1"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>',
+        )
+        z.writestr(
+            "ppt/_rels/presentation.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            + "".join(
+                f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide{i}.xml"/>'
+                for i in [1, 2]
+            )
+            + "</Relationships>",
+        )
+        for i, color in enumerate(["DFEFFF", "FFEBD2"], 1):
+            z.writestr(
+                f"ppt/slides/slide{i}.xml",
+                f'<p:sld {ns}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="{color}"/></a:solidFill></p:bgPr></p:bg><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="2" name="Test"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="600000" y="900000"/><a:ext cx="10000000" cy="1800000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="3600"/><a:t>数据可视化 · {i}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>',
+            )
+    return path
+
+
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel="msedge", headless=True)
     print("Edge", b.version)
@@ -161,35 +188,76 @@ with sync_playwright() as pw:
     s.locator(".inbox button").filter(has_text="随堂自测来验证").first.click()
     s.locator(".chat-log").get_by_text("随堂自测来验证", exact=False).wait_for()
     nav(t, "互动课堂")
-    t.locator(".empty select").select_option(index=1)
+    snap(t, "ready")
+    click(t, "试用折线图课例")
+    snap(t, "setup")
     click(t, "开始上课")
-    nav(m, "互动课堂")
-    click(m, "立即签到")
-    t.get_by_text("1 / 6 已签到", exact=False).wait_for()
-    click(t, "下一页")
-    m.get_by_text("第 2 / 3 页", exact=False).first.wait_for()
-    click(m, "这页没听懂")
-    t.get_by_text("1 人有疑问", exact=False).first.wait_for()
-    click(m, "收藏本页")
-    t.get_by_text("1 人收藏", exact=False).first.wait_for()
-    click(t, "抽签提问")
-    m.get_by_text("获答者 林知夏", exact=False).first.wait_for()
-    click(t, "发起抢答")
-    click(m, "立即抢答")
-    t.get_by_text("获答者 林知夏", exact=False).nth(1).wait_for()
-    snap(m, "live-mobile")
-    snap(t, "live")
-    click(m, "课堂发言")
-    m.locator(".compose textarea").first.fill("空值要删除吗？")
-    click(m, "发送")
-    t.locator(".inbox button").filter(has_text="空值要删除吗").first.click()
-    fill(t, "写下问题", "保留原始记录，计算实考人数时排除空值。")
-    click(t, "发送")
-    m.locator(".chat-log").get_by_text("保留原始记录", exact=False).wait_for()
-    # Other browsers can receive the broadcast before the sender has finished saving.
+    nav(s, "互动课堂")
+    t.locator(".codebox img").wait_for()
+    t.get_by_role("button", name="放大签到码").click()
     t.wait_for_function(
-        "() => document.querySelector('.compose textarea')?.value === ''"
+        "() => document.querySelector('.large-code')?.naturalWidth > 100"
     )
+    t.get_by_label("关闭签到窗口").click()
+    url_for_sign = t.locator(".codebox").get_attribute("data-checkin")
+    assert url_for_sign.startswith(url + "/web/?checkin=")
+    m.goto(url_for_sign)
+    click(m, "确认签到并进入课堂")
+    t.get_by_text("1 / 6 已签到", exact=False).first.wait_for()
+    click(t, "查看名单")
+    t.locator(".roll-list").get_by_text("林知夏", exact=False).first.wait_for()
+    t.get_by_label("关闭签到窗口").click()
+    t.get_by_role("button", name="下一页").click()
+    s.locator(".deck-controls").get_by_text("2 / 3").wait_for()
+    click(s, "这页没听懂")
+    t.get_by_text("1 人有疑问", exact=False).first.wait_for()
+    click(s, "收藏本页")
+    t.get_by_text("1 人收藏", exact=False).first.wait_for()
+    s.locator(".send-line textarea").fill("老师，为什么下午四点是高峰？")
+    s.locator(".send-line button").click()
+    t.locator(".bubble").filter(has_text="老师，为什么下午四点是高峰").wait_for()
+    click(t, "回复")
+    t.locator(".send-line textarea").fill(
+        "可能和下课时间有关。我们还需要哪些数据来验证？"
+    )
+    t.locator(".send-line button").click()
+    s.locator(".bubble").filter(has_text="可能和下课时间有关").wait_for()
+    t.get_by_role("button", name="上一页").click()
+    t.locator(".stage .trend").wait_for()
+    s.locator(".stage .trend").wait_for()
+    click(s, "这页没听懂")
+    t.get_by_text("1 人有疑问", exact=False).first.wait_for()
+    t.evaluate("window.scrollTo(0,0)")
+    snap(t, "live")
+    snap(s, "student-live")
+    t.set_viewport_size({"width": 1024, "height": 768})
+    snap(t, "compact")
+    t.set_viewport_size({"width": 1366, "height": 886})
+    click(t, "抽签提问")
+    fill(t, "输入课堂提问", "空值怎么处理？")
+    click(t, "开始抽签")
+    s.get_by_text("获答者 林知夏", exact=False).first.wait_for()
+    t.locator(".veil").wait_for(state="hidden")
+    click(t, "发起抢答")
+    fill(t, "输入课堂提问", "这组数据均值是多少？")
+    click(t, "开始抢答")
+    click(s, "立即抢答")
+    t.get_by_text("限时抢答 · 获答者 林知夏", exact=False).first.wait_for()
+    click(t, "课堂投票")
+    click(t, "发布投票")
+    s.get_by_text("参与投票", exact=False).first.click()
+    s.locator(".dialog .choice").first.click()
+    t.get_by_text("投票进行中 · 1 票", exact=False).first.click()
+    click(t, "结束投票")
+    t.locator(".veil").wait_for(state="hidden")
+    with t.expect_response(lambda r: r.url.endswith("/actions/page")) as next_request:
+        t.get_by_role("button", name="下一页").click()
+    assert next_request.value.ok
+    m.locator(".deck-controls").get_by_text("2 / 3").wait_for()
+    m.goto(url + "/m/")
+    nav(m, "互动课堂")
+    m.get_by_text("第 2 / 3 页", exact=False).first.wait_for()
+    snap(m, "live-mobile")
     click(t, "结束课堂")
     with t.expect_response(lambda r: r.url.endswith("/actions/end")) as end_request:
         click(t, "确认下课")
@@ -201,6 +269,46 @@ with sync_playwright() as pw:
     m.locator(".dialog .paper").wait_for()
     snap(m, "review")
     m.locator(".dialog .icon").click()
+    t.locator(".picker input").set_input_files(sample_deck())
+    t.locator(".deck-preview img").wait_for()
+    click(t, "上传并选用")
+    t.locator(".preview-slot .slide-photo img").wait_for()
+    click(t, "开始上课")
+    s.locator(".attendance input").fill(t.locator(".sign-code").inner_text())
+    click(s, "立即签到")
+    t.get_by_text("1 / 6 已签到", exact=False).first.wait_for()
+
+    def photo(n):
+        el = s.locator(f'.stage img[alt*="第 {n} 页"]')
+        el.wait_for()
+        s.wait_for_function(
+            "() => document.querySelector('.stage img')?.naturalWidth===1440"
+        )
+        return el.get_attribute("src")
+
+    first = photo(1)
+    t.get_by_role("button", name="下一页").click()
+    assert photo(2) != first
+    s.get_by_role("button", name="上一页").click()
+    assert photo(1) == first
+    click(s, "跟随教师")
+    photo(2)
+    click(t, "缩略图")
+    assert t.locator(".thumb").count() == 2
+    click(t, "关闭缩略图")
+    click(t, "全屏")
+    click(t, "退出全屏")
+    click(t, "批注")
+    t.locator(".ink-layer").click()
+    assert t.locator("polyline[vector-effect]").count()
+    click(t, "结束批注")
+    snap(t, "ppt")
+    click(t, "随堂测验")
+    assert t.get_by_label("任务类型").input_value() == "测验"
+    nav(t, "互动课堂")
+    click(t, "结束课堂")
+    click(t, "确认下课")
+    t.locator(".lesson-setup").wait_for()
     nav(t, "班级学情")
     snap(t, "class")
     click(t, "布置补练")

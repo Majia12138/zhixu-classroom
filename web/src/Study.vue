@@ -45,6 +45,8 @@ const {
   time,
   unread,
 } = inject<any>("course")
+const desktop = inject<any>("desktop", null)
+const editingDeck = ref(false)
 const report = computed(() => d.value.reports[0]),
   home = computed(() => view.value === "首页")
 const next = computed(() => report.value?.plan.find((p: any) => !p.passed))
@@ -147,6 +149,7 @@ function editGraph() {
   dialog.value = "编辑先修关系"
 }
 function upload() {
+  editingDeck.value = false
   file.value = undefined
   title.value = ""
   body.value = ""
@@ -421,7 +424,15 @@ function chooseChapter(key: string) {
             <div>
               <h3>{{ a.title }}</h3>
               <small>{{
-                a.done ? "已完成" : a.rev ? "上次读至第 " + a.page + " 页" : a.file ? "含附件" : "课程讲义"
+                a.done
+                  ? "已完成"
+                  : a.rev
+                    ? "上次读至第 " + a.page + " 页"
+                    : a.slides && desktop
+                      ? "PPT · " + a.slides.length + " 页"
+                      : a.file
+                        ? "含附件"
+                        : "课程讲义"
               }}</small>
             </div>
             <span class="grow" /><ChevronRight />
@@ -508,23 +519,35 @@ function chooseChapter(key: string) {
           保存并更新路径
         </button></template
       >
-      <template v-else-if="dialog === '发布资料'"
-        ><label
-          >知识点<select v-model="selected">
-            <option v-for="(v, k) in d.nodes" :value="k">{{ v[0] }}</option>
-          </select></label
-        ><input v-model="title" placeholder="资料标题" /><textarea
-          v-model="body"
-          placeholder="学习内容，分隔页请单独一行输入 ---"
-          rows="6"
-        /><NativeField
-          type="file"
-          accept=".pdf,.pptx,.docx,.mp4,.txt"
-          @change="file = ($event.target as HTMLInputElement).files?.[0]"
-        /><button class="btn" @click="saveResource">发布到班级</button></template
+      <template v-else-if="dialog === '发布资料'">
+        <component
+          v-if="desktop"
+          :is="desktop.DeckUpload"
+          :node="selected"
+          label="发布课件到班级"
+          @editing="editingDeck = $event"
+          @ready="(_id: number, _title: string, k: string) => chooseChapter(k)"
+        />
+        <template v-if="!editingDeck"
+          ><strong v-if="desktop">发布文字讲义或附件</strong
+          ><label
+            >知识点<select v-model="selected">
+              <option v-for="(v, k) in d.nodes" :value="k">{{ v[0] }}</option>
+            </select></label
+          ><input v-model="title" placeholder="资料标题" /><textarea
+            v-model="body"
+            placeholder="学习内容，分隔页请单独一行输入 ---"
+            rows="6"
+          /><NativeField
+            type="file"
+            :accept="desktop ? '.pdf,.docx,.mp4,.txt' : '.pdf,.pptx,.docx,.mp4,.txt'"
+            @change="file = ($event.target as HTMLInputElement).files?.[0]"
+          /><button class="btn" @click="saveResource">发布到班级</button></template
+        ></template
       >
       <template v-else-if="resource">
-        <pre class="paper">{{ pages[page - 1] }}</pre>
+        <component v-if="desktop" :is="desktop.SlidePage" :item="resource" :page="page" />
+        <pre v-else class="paper">{{ pages[page - 1] }}</pre>
         <video
           v-if="resource.file?.endsWith('.mp4')"
           :src="root + base + '/files/' + resource.file"

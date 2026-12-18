@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from .board import board_view, include_quizzes
 from .content import BANK, GOALS, NODES, plan, public
 from .db import (
     TZ,
@@ -11,6 +12,7 @@ from .db import (
     Lesson,
     LessonPass,
     LessonPoll,
+    LessonBoard,
     SlideDeck,
     Identifier,
     Member,
@@ -135,6 +137,13 @@ def assess(db, g, user, as_of=None):
                 ],
             )
         items.append(item)
+    board_states = [
+        row.state
+        for row in db.query(LessonBoard)
+        .join(Lesson, Lesson.id == LessonBoard.lesson)
+        .filter(Lesson.cid == g.id)
+        .order_by(Lesson.id.desc())
+    ]
     reports = []
     for uid, m in people.items():
         marks = dict(m.diagnosis or {})
@@ -169,9 +178,11 @@ def assess(db, g, user, as_of=None):
             marks[k] = round(last, 1)
             if prev is not None:
                 change[k] = round(last - prev, 1)
+        sources = include_quizzes(board_states, uid, cutoff, marks, evidence)
         reports.append(
             dict(
                 uid=uid,
+                sources=sources,
                 name=names[uid],
                 marks=marks,
                 watch=watch,
@@ -297,6 +308,10 @@ def lesson_details(db, g, user, names, threads):
         )
     live = None
     history = []
+    boards = {
+        b.lesson: b.state
+        for b in db.query(LessonBoard).filter(LessonBoard.lesson.in_(ids))
+    }
     for lesson in recent:
         signs = attendance[lesson.id]
         rec_polls = []
@@ -325,6 +340,9 @@ def lesson_details(db, g, user, names, threads):
             closed=lesson.closed,
             sign_until=lesson.sign_until,
             polls=rec_polls,
+            board=board_view(
+                boards.get(lesson.id, {}), user.id, teacher, lesson.closed, names
+            ),
             signs=len(signs),
             signed=user.id in signs,
             present=[names[u] for u in signs if u in names] if teacher else [],

@@ -106,7 +106,7 @@ export async function lifecycle(t, app, env) {
   })
   await t.test("Attendance, slide feedback, simultaneous buzz, review", async () => {
     await teacher.act("start", { title: "数据清洗", asset: 4, checkin: "qr" })
-    const { id: lesson, signCode: code } = (await teacher.state()).live
+    const { id: lesson, signCode: oldCode } = (await teacher.state()).live
     const publicLive = (await student.state()).live
     assert.equal(publicLive.signCode, undefined)
     assert.equal(publicLive.roster, undefined)
@@ -115,6 +115,12 @@ export async function lifecycle(t, app, env) {
     assert.match(await (await teacher.send(scan)).text(), /<svg/)
     await student.act("sign", { lesson }, 403)
     await student.act("sign", { lesson, code: "invalid" }, 403)
+    await student.act("stopCheckin", { lesson }, 403)
+    await teacher.act("stopCheckin", { lesson })
+    await student.act("sign", { lesson, code: oldCode }, 409)
+    await teacher.act("reopenCheckin", { lesson })
+    await student.act("sign", { lesson, code: oldCode }, 403)
+    const code = (await teacher.state()).live.signCode
     await Promise.all([student.act("sign", { lesson, code }), other.act("sign", { lesson, code })])
     await student.act("sign", { lesson, code })
     assert.equal((await teacher.state()).live.roster.filter((r) => r.at).length, 2)
@@ -183,6 +189,8 @@ export async function lifecycle(t, app, env) {
     await student.send("classes/1/files/" + first, undefined, 403)
     const second = (await teacher.send("classes/1/upload", form)).file
     const doc = { title: "投影一", node: "clean", slides: [first, second] }
+    await teacher.send("classes/1/resources", { ...doc, slides: Array(301).fill(first) }, 422)
+    await teacher.send("classes/1/resources", { ...doc, slides: Array(300).fill(first) })
     await teacher.send("classes/1/resources", { ...doc, slides: ["../bad.jpg"] }, 422)
     const { id: asset } = await teacher.send("classes/1/resources", doc)
     assert.equal((await student.send("classes/1/files/" + first)).headers.get("content-type"), "image/jpeg")
@@ -195,6 +203,83 @@ export async function lifecycle(t, app, env) {
     await teacher.act("page", { lesson, page: 3 }, 422)
     await teacher.act("end", { lesson })
   })
+  await t.test(
+    "Live quiz grading, role filters, grouping, moderated submissions and path evidence",
+    async () => {
+      await teacher.act("start", { title: "课堂练习" })
+      const { id: lesson } = (await teacher.state()).live
+      const initial = (await student.state()).reports[0]
+      const q = {
+        lesson,
+        event: "sendQuiz",
+        kind: "多选",
+        node: "syntax",
+        text: "哪些是整数？",
+        choices: ["1", "1.5", "2"],
+        correct: "02",
+        explain: "整数",
+        seconds: 60,
+      }
+      const answer = { lesson, event: "answer", quiz: 1, value: "20" }
+      await teacher.act("session", q)
+      await student.act("session", answer, 403)
+      for (const user of [student, other]) await user.act("sign", { lesson })
+      await student.act("session", q, 403)
+      await teacher.act("session", q, 409)
+      await student.act("session", { ...answer, value: "55" }, 422)
+      await student.act("session", answer)
+      await student.act("session", answer, 409)
+      const hidden = (await student.state()).live.board.quizzes[0]
+      assert.equal(hidden.mine, "02")
+      for (const k of ["correct", "explain", "counts", "rows", "answers", "right"])
+        assert.equal(hidden[k], undefined)
+      assert.deepEqual((await teacher.state()).live.board.quizzes[0].counts, [1, 0, 1])
+      const result = { lesson, quiz: 1, event: "revealQuiz" }
+      await teacher.act("session", result, 409)
+      await teacher.act("session", { ...result, event: "extendQuiz" })
+      await teacher.act("session", { ...result, event: "stopQuiz" })
+      await other.act("session", answer, 409)
+      assert.deepEqual((await student.state()).reports[0].marks, initial.marks)
+      await teacher.act("session", result)
+      const r = (await student.state()).reports[0]
+      assert.match(r.sources.syntax, /1 次随堂测验/)
+      assert.equal(r.score, initial.score)
+      assert.doesNotMatch((await other.state()).reports[0].sources.syntax, /随堂测验/)
+      assert.equal((await other.state()).live.board.quizzes[0].rows, undefined)
+      await teacher.act("session", { lesson, event: "group", count: 2 })
+      assert.notEqual((await other.state()).live.board.myGroup, (await student.state()).live.board.myGroup)
+      await student.act("session", { lesson, event: "post", text: "解法" })
+      assert.deepEqual((await other.state()).live.board.posts, [])
+      await teacher.act("session", { lesson, event: "sharePost", post: 1, anonymous: true })
+      const post = (await other.state()).live.board.posts[0]
+      assert.equal(post.name, "匿名同学")
+      assert.equal(post.uid, undefined)
+      await teacher.act("session", { lesson, event: "sharePost", post: 0 })
+      assert.deepEqual((await other.state()).live.board.posts, [])
+      let quiz = 1
+      for (const [kind, correct, value] of [
+        ["简答", "参考", "说明"],
+        ["判断", "0", "1"],
+        ["填空", "abc", "abc"],
+        ["单选", "0", "1"],
+      ]) {
+        quiz++
+        await teacher.act("session", { ...q, kind, correct, seconds: 0 })
+        await student.act("session", { ...answer, quiz, value })
+        await teacher.act("session", { ...result, quiz, event: "stopQuiz" })
+        await teacher.act("session", { ...result, quiz })
+        if (quiz === 2) assert.deepEqual((await student.state()).reports[0].marks, r.marks)
+      }
+      await teacher.act("end", { lesson })
+      const s = await student.state()
+      assert.equal(s.history[0].board.quizzes.length, 5)
+      assert.equal(s.history[0].board.quizzes[3].right, null)
+      assert.equal(s.history[0].board.quizzes[0].right, 0)
+      assert.match(s.reports[0].sources.syntax, /3 次随堂测验/)
+      assert.equal(s.reports[0].plan[0].passed, false)
+      assert.equal(s.reports[0].score, initial.score)
+    },
+  )
   await t.test("Enrollment, invitation, XLSX, phone and revocation", async () => {
     const { code } = await admin.send("admin/add", { role: "student", name: "学生", number: "0088", cid: 1 })
     const x = client(),

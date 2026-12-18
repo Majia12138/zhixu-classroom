@@ -217,6 +217,12 @@ class LessonPass(Base):
     code = C(S(12), nullable=False)
 
 
+class LessonBoard(Base):
+    __tablename__ = "lesson_board"
+    lesson = C(I, FK("lesson.id"), primary_key=True)
+    state = C(JSON, nullable=False)
+
+
 class LessonPoll(Base):
     __tablename__ = "lesson_poll"
     id = pk()

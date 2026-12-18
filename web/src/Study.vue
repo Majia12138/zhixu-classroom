@@ -51,6 +51,9 @@ const report = computed(() => d.value.reports[0]),
   home = computed(() => view.value === "首页")
 const next = computed(() => report.value?.plan.find((p: any) => !p.passed))
 const ready = computed(() => report.value?.diagnosis != null || !!report.value?.goal)
+function review(r: any) {
+  return desktop && r.plan.find((p: any) => !p.passed && r.sources?.[p.node]?.includes("随堂测验"))?.node
+}
 const progress = computed(() => report.value?.plan.filter((p: any) => p.passed).length)
 const todo = computed(() =>
   d.value.tasks.filter((t: any) =>
@@ -92,10 +95,22 @@ async function checkChoice(i: number) {
 }
 const pages = computed(() => resource.value?.body.split("\n---\n") || [])
 const level = computed(() => d.value.nodes[selected.value])
+const previewPath = computed(() => {
+  const graph = d.value.graph
+  const path = new Set<string>()
+  function collect(k: string) {
+    if (path.has(k)) return
+    graph[k].forEach(collect)
+    path.add(k)
+  }
+  if (goal.value) collect(goal.value)
+  else Object.keys(graph).forEach(collect)
+  return [...path]
+})
 const elapsed = new Set<number>()
 function diagnosis(test: boolean) {
   rev.value = report.value.rev
-  goal.value = report.value.goal || (report.value.rev ? "" : "group")
+  goal.value = report.value.goal || (desktop || report.value.rev ? "" : "group")
   answers.value = []
   dialog.value = test ? "基础诊断" : "学习目标"
 }
@@ -110,7 +125,7 @@ async function finish() {
     )
   ) {
     dialog.value = ""
-    selected.value = next.value?.node || "syntax"
+    selected.value = next.value?.node || report.value.goal || "chart"
     if (home.value) learn(selected.value)
   }
 }
@@ -240,6 +255,13 @@ function chooseChapter(key: string) {
             </button>
           </div>
         </section>
+        <component
+          v-if="desktop && !teacher"
+          :is="desktop.PathAdvice"
+          @open="open"
+          @diagnose="diagnosis(true)"
+          @goal="diagnosis(false)"
+        />
         <section class="card" v-if="!teacher">
           <div class="row">
             <h2>我的学习路径</h2>
@@ -288,12 +310,20 @@ function chooseChapter(key: string) {
             </div>
             <div>
               <small>需要跟进</small>
-              <h2>{{ d.reports.filter((r: any) => r.watch.length || r.missed.length).length }}</h2>
+              <h2>
+                {{ d.reports.filter((r: any) => r.watch.length || r.missed.length || review(r)).length }}
+              </h2>
             </div>
           </div>
           <button class="line" v-for="r in d.reports.slice(0, 6)" @click="chat('学习情况反馈', r.uid)">
             <span class="avatar">{{ r.name[0] }}</span>{{ r.name }}<span class="grow" /><small>{{
-              r.watch.length ? "连续未达标" : r.missed.length ? "有未交任务" : "已交 " + r.complete + " 项"
+              r.watch.length
+                ? "连续未达标"
+                : r.missed.length
+                  ? "有未交任务"
+                  : review(r)
+                    ? "随堂待巩固"
+                    : "已交 " + r.complete + " 项"
             }}</small
             ><MessagesSquare />
           </button>
@@ -395,6 +425,16 @@ function chooseChapter(key: string) {
         </button>
       </section>
       <div class="stack">
+        <component
+          v-if="desktop && !teacher"
+          :is="desktop.PathAdvice"
+          :node="selected"
+          @choose="chooseChapter"
+          @practice="practise"
+          @open="open"
+          @diagnose="diagnosis(true)"
+          @goal="diagnosis(false)"
+        />
         <section class="card stack">
           <span class="eyebrow">{{ level[1] }}</span>
           <h2>{{ level[0] }}</h2>
@@ -464,6 +504,18 @@ function chooseChapter(key: string) {
             <option value="">按课程大纲学习</option>
           </select></label
         >
+        <div class="callout" v-if="desktop">
+          <strong>{{ d.goals[goal] || "按课程大纲学习" }}</strong>
+          <p>
+            共 {{ previewPath.length }} 个知识点，已达标的章节会跳过。可随时更改目标，保留成绩与阅读进度。
+          </p>
+          <div class="goal-preview">
+            <span v-for="k in previewPath" :key="k" :class="{ completed: report.marks[k] >= 60 }"
+              >{{ d.nodes[k][0] }} {{ report.marks[k] >= 60 ? "✓" : "" }}</span
+            >
+          </div>
+          <strong v-if="dialog === '基础诊断'">已答 {{ answers.filter((v) => v != null).length }} / 6</strong>
+        </div>
         <template v-if="dialog === '基础诊断'"
           ><p>以下题目仅用于选择学习起点，不计入成绩。已发布的正式测评优先。</p>
           <div v-for="(q, i) in d.bank" class="question">

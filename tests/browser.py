@@ -106,6 +106,8 @@ def sample_deck():
     path = OUT / "sample.pptx"
     ns = 'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
     with ZipFile(path, "w", ZIP_DEFLATED) as z:
+        # Large uncompressed dummy media entry must never be sent or decoded.
+        z.writestr("ppt/media/lecture.mp4", bytes(35 * 1024 * 1024), compress_type=0)
         z.writestr(
             "ppt/presentation.xml",
             f'<p:presentation {ns}><p:sldIdLst><p:sldId id="256" r:id="rId1"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>',
@@ -160,8 +162,27 @@ with sync_playwright() as pw:
     def fill(p, ph, text):
         p.get_by_placeholder(ph).first.fill(text)
 
+    assert s.locator(".route-track button").count() == 6
+    s.locator(".route-sheet summary").click()
+    s.locator(".route-sheet").get_by_text("未答不计", exact=False).wait_for()
     nav(s, "学习路径")
     snap(s, "path")
+    for goal, size, result in [("clean", 4, 1), ("chart", 6, 2), ("group", 5, 0)]:
+        click(s, "调整目标")
+        s.locator(".dialog select").select_option(goal)
+        assert s.locator(".goal-preview span").count() == size
+        click(s, "生成学习路径")
+        s.locator(".veil").wait_for(state="hidden")
+        assert s.locator(".split .step").count() == size
+        s.get_by_text("目标实训", exact=False).first.click()
+        lab = s.locator(".goal-lab")
+        assert lab.locator("a").nth(1).get_attribute("download") == goal + ".py"
+        lab.locator(".choice").nth(result).click()
+        lab.get_by_text("回答正确", exact=True).wait_for()
+        if goal == "group":
+            s.wait_for_timeout(3400)
+            snap(s, "goal-lab")
+        s.get_by_label("关闭实训").click()
     click(s, "带着问题提问")
     fill(s, "写下问题", "老师，真实的零分也要去掉吗？")
     click(s, "发送")
@@ -198,6 +219,11 @@ with sync_playwright() as pw:
     t.wait_for_function(
         "() => document.querySelector('.large-code')?.naturalWidth > 100"
     )
+    old_code = t.locator(".sign-code").inner_text()
+    click(t, "提前结束签到")
+    click(t, "开启 5 分钟补签")
+    t.locator(".large-code").wait_for()
+    assert t.locator(".sign-code").inner_text() != old_code
     t.get_by_label("关闭签到窗口").click()
     url_for_sign = t.locator(".codebox").get_attribute("data-checkin")
     assert url_for_sign.startswith(url + "/web/?checkin=")
@@ -269,8 +295,21 @@ with sync_playwright() as pw:
     m.locator(".dialog .paper").wait_for()
     snap(m, "review")
     m.locator(".dialog .icon").click()
+    t.evaluate("""() => {
+      const read=Blob.prototype.arrayBuffer
+      window.largestRead=0
+      Blob.prototype.arrayBuffer=function(){
+        window.largestRead=Math.max(window.largestRead,this.size)
+        return read.call(this)
+      }
+    }""")
     t.locator(".picker input").set_input_files(sample_deck())
     t.locator(".deck-preview img").wait_for()
+    assert t.evaluate("window.largestRead < 1048576")
+    assert "35.0 MB" in t.locator(".deck-preview").inner_text()
+    t.get_by_label("预览下一页").click()
+    t.locator('.deck-sheet img[alt="预览第 2 页"]').wait_for()
+    snap(t, "large-deck")
     click(t, "上传并选用")
     t.locator(".preview-slot .slide-photo img").wait_for()
     click(t, "开始上课")
@@ -297,6 +336,22 @@ with sync_playwright() as pw:
     assert t.locator(".thumb").count() == 2
     click(t, "关闭缩略图")
     click(t, "全屏")
+    t.locator(".room-tools.floating").get_by_text("随堂测验").click()
+    t.get_by_label("随堂题库").select_option("0")
+    click(t, "发送题目")
+    s.locator(".quiz-choice").nth(1).click()
+    click(s, "提交答案")
+    s.get_by_text("已提交，等待老师公布答案").wait_for()
+    t.get_by_text("1 / 1 人已交").wait_for()
+    assert not s.locator(".quiz-choice.right").count()
+    click(t, "加时 30 秒")
+    click(t, "结束答题")
+    snap(t, "quiz-live")
+    click(t, "公布答案")
+    s.locator(".quiz-result").get_by_text("回答正确", exact=False).wait_for()
+    snap(s, "quiz-student")
+    click(s, "返回课堂")
+    click(t, "继续授课")
     click(t, "退出全屏")
     click(t, "批注")
     t.locator(".ink-layer").click()
@@ -304,11 +359,28 @@ with sync_playwright() as pw:
     click(t, "结束批注")
     snap(t, "ppt")
     click(t, "随堂测验")
-    assert t.get_by_label("任务类型").input_value() == "测验"
-    nav(t, "互动课堂")
+    t.get_by_text("再发一题").wait_for()
+    t.get_by_label("关闭测验").click()
+    s.locator(".room-tools").get_by_text("投稿").click()
+    fill(s, "提交解题过程或 Python 代码", "print(7 // 2)")
+    click(s, "提交给老师")
+    s.get_by_text("print(7 // 2)", exact=True).wait_for()
+    s.get_by_label("关闭互动").click()
+    t.locator(".room-tools").get_by_text("投稿").click()
+    click(t, "匿名投屏")
+    s.locator(".class-projection").get_by_text("匿名同学", exact=False).wait_for()
+    click(t, "结束投屏")
     click(t, "结束课堂")
     click(t, "确认下课")
     t.locator(".lesson-setup").wait_for()
+    s.locator(".studio").wait_for(state="hidden")
+    s.locator(".history summary").first.click()
+    s.locator(".history .quiz-result").get_by_text(
+        "回答正确", exact=False
+    ).first.wait_for()
+    click(s, "查看学习建议")
+    s.locator(".route-tip").get_by_text("1 次随堂测验", exact=False).first.wait_for()
+    snap(s, "evidence")
     nav(t, "班级学情")
     snap(t, "class")
     click(t, "布置补练")

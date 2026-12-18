@@ -1,3 +1,4 @@
+import { boardView, includeQuizzes } from "./board.js"
 import { NODES, GOALS, BANK, plan, now, studentIds, inform, sum, hide } from "./core.js"
 const pct = (x, y) => (y ? Math.round((x * 1000) / y) / 10 : null)
 const namesOf = (s) => Object.fromEntries(s.users.map((u) => [u.id, u.name]))
@@ -68,8 +69,10 @@ export function assess(g, names, id, cutoff = now() + 1) {
       if (prev != null) change[k] = Math.round(10 * (last - prev)) / 10
       marks[k] = last
     }
+    const sources = includeQuizzes(g, uid, cutoff, marks, evidence)
     return {
       uid,
+      sources,
       name: names[uid],
       goal,
       diagnosis,
@@ -152,7 +155,7 @@ export function state(s, g, id, revision) {
     .sort((a, b) => b.pinned - a.pinned || b.messages.at(-1).id - a.messages.at(-1).id)
   const lessons = g.lessons
     .slice(0, 21)
-    .map(({ attendees, marks, activities, signCode, signedAt, polls = [], ...l }) => {
+    .map(({ attendees, marks, activities, signCode, signedAt, polls = [], board = {}, ...l }) => {
       const pages = {}
       for (const a of marks) {
         if ((!teacher && a.uid !== id) || (!a.saved && !a.puzzled)) continue
@@ -162,6 +165,7 @@ export function state(s, g, id, revision) {
       }
       return {
         ...l,
+        board: boardView(board, id, teacher, l.closed, names),
         polls: polls.map(({ votes, ...poll }) => ({
           ...poll,
           ended: !!l.closed || poll.ended,

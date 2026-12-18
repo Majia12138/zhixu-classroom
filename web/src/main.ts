@@ -9,8 +9,10 @@ import SlidePage from "./SlidePage.vue"
 import "./desktop.css"
 import "./studio.css"
 import "./finish.css"
+import "./classroom.css"
+import PathAdvice from "./PathAdvice.vue"
 
 createApp(App)
-  .provide("desktop", { DeskHeader, DeskRoom, DeckUpload, SlidePage })
+  .provide("desktop", { DeskHeader, DeskRoom, DeckUpload, SlidePage, PathAdvice })
   .provide("flash", (message: string, type: string) => ElMessage({ message, type: type as any }))
   .mount("#app")

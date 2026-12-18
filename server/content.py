@@ -178,7 +178,7 @@ def order(graph, goal, marks):
         result.extend(sorted(layer, key=lambda k: marks.get(k, 60)))
         remain.difference_update(layer)
     if not goal:
-        return list(NODES)
+        return result
     needed = {goal}
     for k in reversed(result):
         if k in needed:
@@ -196,9 +196,9 @@ def plan(graph, goal, marks):
             "reason": (
                 "尚未评估，先了解基础"
                 if k not in marks
-                else f"最近得分 {marks[k]}%，已达到 60% 标准"
+                else f"掌握度 {marks[k]}%，已达到 60% 标准"
                 if marks[k] >= 60
-                else f"最近得分 {marks[k]}%，建议巩固后再进阶"
+                else f"掌握度 {marks[k]}%，建议巩固后再进阶"
             ),
         }
         for k in seq

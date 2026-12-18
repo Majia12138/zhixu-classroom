@@ -346,6 +346,23 @@ def write(db, g, user, op, p):
             db.add(LessonPass(lesson=l.id, code=secrets.token_hex(4).upper()))
         for m in db.query(Member).filter_by(cid=g.id, joined=True):
             inform(m.uid, "lesson", l, "老师已开课 · " + l.title)
+    elif op in ("stopCheckin", "reopenCheckin"):
+        require(teacher)
+        lesson = active()
+        entry = db.get(LessonPass, lesson.id)
+        require(entry, "本节没有开启扫码签到", 409)
+        t = now()
+        if op == "stopCheckin":
+            require(lesson.sign_until > t, "签到已结束", 409)
+            lesson.sign_until = t
+        else:
+            require(lesson.sign_until <= t, "签到仍在进行", 409)
+            entry.code = secrets.token_hex(4).upper()
+            lesson.sign_until = t + 300
+    elif op == "session":
+        from .board import update_board
+
+        update_board(db, active(), user.id, teacher, p)
     elif op in ("poll", "vote", "finishPoll"):
         lesson = active()
         poll = db.query(LessonPoll).filter_by(lesson=lesson.id, ended=0).first()

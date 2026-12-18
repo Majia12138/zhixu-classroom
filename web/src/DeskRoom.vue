@@ -22,8 +22,15 @@ import SlidePage from "./SlidePage.vue"
 import DeskSlides from "./DeskSlides.vue"
 import Attendance from "./Attendance.vue"
 import LiveFeed from "./LiveFeed.vue"
+import ClassroomTools from "./ClassroomTools.vue"
+import QuickQuiz from "./QuickQuiz.vue"
+import QuizResult from "./QuizResult.vue"
+const quiz = ref<InstanceType<typeof QuickQuiz>>()
+const attendance = ref<InstanceType<typeof Attendance>>()
+const full = ref(false)
 
-const { d, teacher, act, chat, jump, time, busy, assign, flash, run, load, base } = inject<any>("course")
+const { d, teacher, act, chat, jump, time, busy, assign, learn, flash, run, load, base } =
+  inject<any>("course")
 const live = computed(() => d.value.live)
 const title = ref(""),
   minutes = ref(15),
@@ -58,6 +65,7 @@ onUnmounted(() => clearInterval(timer))
 watch(
   () => live.value?.id,
   () => {
+    full.value = false
     window.scrollTo(0, 0)
     closeDialog()
     asset.value = null
@@ -147,9 +155,13 @@ function ask(title: string, n: number) {
 }
 </script>
 <template>
+  <QuickQuiz ref="quiz" :node="item?.node || selected?.node" />
   <section v-if="!live && teacher" class="lesson-setup card">
     <div class="stack">
-      <h2 class="inline"><Radio />开启一堂新课</h2>
+      <div class="row">
+        <h2 class="inline"><Radio />开启一堂新课</h2>
+        <button class="soft" @click="quiz?.open()"><Plus />课前备题</button>
+      </div>
       <label
         >课堂主题<input
           v-model="title"
@@ -205,13 +217,14 @@ function ask(title: string, n: number) {
           :page="page"
           :follow="follow"
           @step="step"
+          @expanded="full = $event"
           @follow="follow = true"
           @upload="dialog = '上传课件'"
         />
         <div v-if="teacher" class="card dock">
           <button @click="begin('抽签提问')"><ControlIcon kind="draw" />抽签提问</button>
           <button :disabled="!!race" @click="begin('发起抢答')"><ControlIcon kind="race" />发起抢答</button>
-          <button @click="assign(undefined, undefined, true)"><ControlIcon kind="quiz" />随堂测验</button>
+          <button @click="quiz?.open()"><ControlIcon kind="quiz" />随堂测验</button>
           <button @click="poll && !poll.ended ? (dialog = '投票详情') : begin('课堂投票')">
             <ControlIcon kind="poll" />课堂投票
           </button>
@@ -230,7 +243,19 @@ function ask(title: string, n: number) {
         </div>
       </div>
       <div class="audience">
-        <Attendance :lesson="live" />
+        <Attendance ref="attendance" :lesson="live" />
+        <ClassroomTools
+          :lesson="live"
+          :current="current"
+          :full="full"
+          :race="race"
+          :poll="poll"
+          @begin="begin"
+          @sign="attendance?.project()"
+          @quiz="quiz?.open()"
+          @buzz="action('buzz', { activity: race.id })"
+          @vote="poll && (!teacher || !poll.ended) ? (dialog = '投票详情') : begin('课堂投票')"
+        />
         <section v-if="current" :key="current.id" class="card live-task">
           <strong
             >{{ current.mode === "draw" ? "抽签提问" : "限时抢答" }} ·
@@ -286,6 +311,24 @@ function ask(title: string, n: number) {
           >
             回看课堂发言
           </button>
+        </div>
+        <div v-if="l.board?.quizzes?.length" class="stack">
+          <h3>随堂测验 · 共 {{ l.board.quizzes.length }} 题</h3>
+          <article class="callout stack" v-for="q in l.board.quizzes" :key="q.id">
+            <strong
+              >第 {{ q.id }} 题 · {{ q.kind }} · {{ d.nodes[q.node][0] }} · {{ q.submitted }} 人已交</strong
+            >
+            <h3 class="quiz-text">{{ q.text }}</h3>
+            <p v-for="(c, i) in q.choices">
+              {{ "ABCDEF"[Number(i)] }} · {{ c }} {{ q.counts ? " · " + q.counts[i] + " 人" : "" }}
+            </p>
+            <QuizResult :q="q" history />
+            <div class="actions">
+              <button v-if="l.asset" class="link" @click="replay(l, q.page)">回到第 {{ q.page }} 页</button>
+              <button v-if="teacher" class="link" @click="assign(undefined, q.node)">发布同类练习</button>
+              <button v-else class="link" @click="learn(q.node)">查看学习建议</button>
+            </div>
+          </article>
         </div>
         <button v-for="f in l.flags" class="line" @click="replay(l, f.page)">
           第 {{ f.page }} 页 ·
@@ -345,6 +388,9 @@ function ask(title: string, n: number) {
         </template>
       </template>
       <template v-else-if="dialog === '结束课堂'">
+        <p v-if="live?.board?.quizzes?.[0] && !live.board.quizzes[0].released" class="warn">
+          最后一道题还未公布答案，直接下课会结束作答并保留答案隐藏状态。
+        </p>
         <p>下课后将停止签到和同步放映。本节课件、出席和互动记录可在课后回顾中查看。</p>
         <button class="btn" :disabled="busy" @click="action('end')">确认下课</button>
       </template>

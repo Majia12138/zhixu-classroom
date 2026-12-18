@@ -1,0 +1,503 @@
+/* Desktop course planner */
+.pc .route-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  position: relative;
+  background: linear-gradient(115deg, #fff 60%, #f2f7ff);
+}
+.pc .route-sheet > .row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pc .route-sheet h2 svg,
+.pc .quiz-box h2 svg {
+  color: #175bac;
+}
+.pc .route-track {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.pc .route-track button {
+  display: grid;
+  place-items: center;
+  gap: 5px;
+  border: 1px solid #cdd9e7;
+  border-radius: 8px;
+  padding: 10px 0;
+  font-size: 13px;
+  color: #516783;
+  background: linear-gradient(#fff, #eaf1fa);
+  box-shadow:
+    inset 0 1px 2px #fff,
+    0 2px 0 #cbd6e5;
+  transition: transform 0.14s;
+}
+.pc .route-track strong {
+  font:
+    700 clamp(14px, 1.1vw, 20px)/1.15 "Segoe UI",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.pc .route-track button.ok {
+  color: #0b7562;
+  background: linear-gradient(#f3fff9, #d4efe8);
+  border-color: #b0d7ce;
+  box-shadow: 0 2px 0 #a6cfc4;
+}
+.pc .route-track button.out {
+  color: #6e7885;
+  background: white;
+  border-style: dashed;
+  box-shadow: none;
+}
+.pc .route-track button.active,
+.pc .quiz-kinds button.active {
+  background: linear-gradient(#367de2, #164c9f);
+  border-color: #154995;
+  color: white;
+  box-shadow:
+    inset 0 1px 1px #90c6ff,
+    0 2px 0 #143979,
+    0 4px 9px #14397929;
+}
+.pc .route-track button:hover {
+  transform: translateY(-2px);
+}
+.pc .route-tip {
+  border-left: 4px solid #2767ba;
+  padding: 14px 18px;
+  display: grid;
+  gap: 12px;
+  background: linear-gradient(105deg, #ecf4ff, #f7fbff);
+  border-radius: 1px 10px 10px 1px;
+  box-shadow: inset 0 1px 3px #26426514;
+}
+.pc .route-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pc .route-tip h3 > span {
+  font-size: 13px;
+  color: #a2450d;
+  background: #fff0d6;
+  padding: 3px 9px;
+  border-radius: 5px;
+  border: 1px solid #efd6ab;
+}
+.pc .route-tip p,
+.pc .route-sheet details p {
+  line-height: 1.75;
+  color: #3e5470;
+  margin: 0;
+}
+.pc .route-tip .line {
+  justify-content: flex-start;
+  background: #fff;
+  border: 1px solid #d5e0ee;
+  box-shadow: 0 2px 2px #253c6224;
+  border-radius: 7px;
+  padding: 10px 12px;
+  color: #174e94;
+  text-align: left;
+}
+.pc .route-tip .line span {
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.pc .route-tip .line:hover {
+  border-color: #5886bf;
+}
+.pc .route-sheet summary {
+  cursor: pointer;
+  color: #436282;
+  font-size: 14px;
+}
+.pc .route-sheet details p {
+  margin: 8px 0;
+  font-size: 14px;
+}
+.pc .wrong-note {
+  border-top: 1px solid #c5d5ec;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.pc .mark-source {
+  display: block;
+  font-size: 12px;
+}
+.pc .dialog.goal-lab {
+  width: min(1040px, 96vw);
+  gap: 14px;
+}
+.pc .goal-lab .lab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: 22px;
+  align-items: start;
+}
+.pc .goal-lab .stack {
+  gap: 10px;
+  min-width: 0;
+}
+.pc .goal-lab pre {
+  padding: 14px;
+  line-height: 1.55;
+  white-space: pre;
+  overflow: auto;
+  max-height: 27vh;
+}
+@media (max-width: 850px) {
+  .pc .goal-lab .lab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.pc .goal-lab table {
+  border: 1px solid #d2e0ef;
+  border-collapse: collapse;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pc .goal-lab td {
+  padding: 4px 11px;
+  border-bottom: 1px solid #d2e0ef;
+}
+.pc .goal-lab tr:first-child {
+  background: #e5efff;
+  color: #124c90;
+  font-weight: 600;
+}
+.pc .goal-lab a {
+  text-decoration: none;
+}
+.pc .goal-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.pc .goal-preview span {
+  background: #fff;
+  color: #2b5989;
+  padding: 5px 8px;
+  border: 1px solid #c0d8ee;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.pc .goal-preview span.completed {
+  background: #e1f6ee;
+  color: #06604c;
+}
+/* Slide import */
+.pc .deck-sheet {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: 110px;
+  background: #dfe6f2;
+  border: 1px solid #bdcadd;
+  box-shadow: inset 0 2px 5px #213c6126;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.pc .deck-sheet img {
+  max-height: 27vh;
+}
+.pc .deck-sheet span {
+  position: absolute;
+  background: #fff;
+  padding: 6px 12px;
+  border-radius: 6px;
+}
+.pc .deck-scrub input[type="range"] {
+  width: 0;
+  min-width: 40px;
+  flex: 1;
+  accent-color: #175bad;
+  padding: 0;
+  box-shadow: none;
+}
+.pc .deck-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pc .deck-range input[type="number"] {
+  width: 80px;
+  text-align: center;
+  padding: 6px;
+}
+.pc .deck-progress {
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+  background: #e6f3ff;
+  border-radius: 8px;
+}
+.pc .deck-preview,
+.pc .quiz-box {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* In-class toolbar and projected content */
+.pc .room-tools {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 6px;
+  border-radius: 12px;
+  background: linear-gradient(#eef4fb, #d2deed);
+  border: 1px solid #b9c9de;
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 2px 0 #9eafc5,
+    0 5px 9px #102f5620;
+}
+.pc .room-tools button {
+  flex: 1 0 auto;
+  min-height: 34px;
+  padding: 4px 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: linear-gradient(white, #ebf1f8);
+  border: 1px solid #c0cfe0;
+  box-shadow:
+    inset 0 1px 0 white,
+    0 2px 0 #a6b8cf;
+  color: #23486e;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pc .room-tools svg {
+  width: 16px;
+  height: 16px;
+  color: #2464bd;
+}
+.pc .room-tools button:hover,
+.pc .room-tools button[aria-pressed="true"],
+.pc .room-tools .tool-quiz {
+  border-color: #1b5498;
+  color: white;
+  background: linear-gradient(#3380df, #184b97);
+  box-shadow:
+    inset 0 1px 1px #7cbdfd,
+    0 2px 0 #133e75;
+}
+.pc .room-tools button:hover svg,
+.pc .room-tools [aria-pressed="true"] svg,
+.pc .room-tools .tool-quiz svg {
+  color: inherit;
+}
+.pc .room-tools button:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 4px #15395b55;
+}
+.pc .room-tools.floating {
+  position: fixed;
+  z-index: 96;
+  top: 66px;
+  right: 15px;
+  max-width: calc(100vw - 30px);
+  box-shadow:
+    0 6px 24px #0e234541,
+    inset 0 1px white;
+}
+.pc .on-screen {
+  position: fixed;
+  z-index: 94;
+  right: 18px;
+  top: 129px;
+  padding: 12px 18px;
+  background: #123467ed;
+  color: white;
+  max-width: 72vw;
+  border-radius: 10px;
+  pointer-events: none;
+}
+.pc .class-comments {
+  position: fixed;
+  z-index: 93;
+  inset: 23% 0 auto;
+  pointer-events: none;
+  overflow: hidden;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.pc .class-comments div {
+  background: #0d2348e0;
+  border: 1px solid #fff9;
+  border-radius: 20px;
+  box-shadow: 0 3px 6px #0002;
+  color: white;
+  font-size: 17px;
+  padding: 7px 20px;
+  white-space: nowrap;
+  animation: cross-lecture 12s linear forwards;
+}
+.pc .class-comments.wide div {
+  font-size: 24px;
+}
+@keyframes cross-lecture {
+  from {
+    transform: translateX(100vw);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc .class-comments div {
+    animation: none;
+    margin-left: 10vw;
+    white-space: normal;
+  }
+}
+.pc .class-projection {
+  position: fixed;
+  z-index: 98;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 14px;
+  padding: 24px;
+  width: min(760px, 85vw);
+  max-height: 60vh;
+  overflow: auto;
+  background: #fff;
+  color: #112d54;
+  box-shadow: 0 8px 60px #10264861;
+  border: 2px solid #779bc5;
+  font-size: 20px;
+}
+/* Live quiz */
+.pc .quiz-veil {
+  z-index: 120;
+}
+.pc .dialog.quiz-box {
+  width: min(710px, 97vw);
+  gap: 13px;
+  overflow: auto;
+  background: linear-gradient(165deg, #fff 70%, #edf4ff);
+}
+.pc .quiz-box select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.pc .quiz-box label {
+  min-width: 0;
+}
+.pc .quiz-kinds {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #e0eaf7;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 4px #27416022;
+}
+.pc .quiz-kinds button {
+  flex: 1;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 8px 0;
+  color: #29486d;
+  font-weight: 600;
+}
+.pc .quiz-timing strong {
+  color: #1555a5;
+  font-variant-numeric: tabular-nums;
+}
+.pc .quiz-text,
+.pc .quiz-result,
+.pc .quiz-log {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.pc button.quiz-choice {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  text-align: left;
+  overflow: hidden;
+  gap: 12px;
+  border: 1px solid #bccfe7;
+  border-radius: 10px;
+  min-height: 54px;
+  padding: 11px 16px;
+  box-shadow: 0 2px 0 #cdd9e9;
+  background: linear-gradient(#fff, #f2f6fb);
+  color: #16385f;
+  font-size: 17px;
+  opacity: 1;
+}
+.pc button.quiz-choice i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(#d0e6ff, #b5d7ff);
+  z-index: -1;
+  transition: width 0.32s ease;
+}
+.pc .quiz-choice span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.pc button.quiz-choice.picked,
+.pc button.quiz-choice:not(:disabled):hover {
+  background: #dcecff;
+  box-shadow: inset 0 0 0 2px #216ccc;
+}
+.pc button.quiz-choice.right {
+  box-shadow: inset 0 0 0 2px #14866b;
+  color: #0d664c;
+}
+.pc .quiz-choice.right i {
+  background: linear-gradient(#e3faf0, #b8edd9);
+}
+.pc .quiz-choice strong {
+  font-size: 14px;
+}
+.pc .quiz-result {
+  display: grid;
+  gap: 8px;
+  color: #164979;
+}
+.pc .quiz-result h3 {
+  color: #0b7659;
+}
+.pc .quiz-log {
+  max-height: 200px;
+  overflow: auto;
+  background: #eef5ff;
+  padding: 10px;
+}
+.pc .quiz-log div {
+  padding: 7px;
+  border-bottom: 1px solid #d0deef;
+}
+@media (max-width: 680px) {
+  .pc .route-track {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pc .quiz-box .fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pc .room-tools.floating {
+    top: 57px;
+  }
+  .pc .quiz-box button.quiz-choice {
+    padding: 8px;
+    gap: 6px;
+    font-size: 15px;
+  }
+}

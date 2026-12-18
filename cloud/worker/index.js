@@ -255,8 +255,8 @@ async function run(request, env) {
             allow(teacher)
             const pages = p.slides
             check(
-              !p.file && Array.isArray(pages) && pages.length >= 1 && pages.length <= 80,
-              "课件页数须为 1 至 80",
+              !p.file && Array.isArray(pages) && pages.length >= 1 && pages.length <= 300,
+              "每次同步 1 至 300 页",
             )
             check(
               pages.every(

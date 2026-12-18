@@ -7,10 +7,27 @@ const props = defineProps<{ lesson: any; history?: boolean }>()
 const mode = ref(""),
   code = ref(""),
   filter = ref("全部")
+defineExpose({
+  project: () => {
+    mode.value = "投屏"
+  },
+})
 const total = computed(() => props.lesson.roster?.length ?? d.value.size)
 const percent = computed(() => (total.value ? Math.round((props.lesson.signs / total.value) * 100) : 0))
 const left = computed(() => Math.max(0, Math.ceil(props.lesson.sign_until - time.value)))
-const qr = computed(() => root + base.value + "/lesson-qr?lesson=" + props.lesson.id)
+const qr = computed(
+  () => root + base.value + "/lesson-qr?lesson=" + props.lesson.id + "&validUntil=" + props.lesson.sign_until,
+)
+async function checkin(start: boolean) {
+  if (
+    await act(
+      start ? "reopenCheckin" : "stopCheckin",
+      { lesson: props.lesson.id },
+      start ? "新签到码已生成，5 分钟内有效" : "本轮签到已结束",
+    )
+  )
+    mode.value = start ? "投屏" : ""
+}
 const link = computed(
   () => location.origin + "/web/?checkin=" + [cid.value, props.lesson.id, props.lesson.signCode].join("."),
 )
@@ -37,6 +54,9 @@ const rows = computed(() =>
           <button class="link" @click="mode = '名单'">查看名单 <ChevronRight /></button
           ><small>{{ left ? dt(lesson.sign_until).slice(-5) + " 截止" : "签到已结束" }}</small>
         </div>
+        <button v-if="lesson.requiresCode && !left" class="link" :disabled="busy" @click="checkin(true)">
+          开启 5 分钟补签
+        </button>
       </div>
       <button
         v-if="lesson.signCode && left"
@@ -93,6 +113,11 @@ const rows = computed(() =>
           >
         </template>
         <p v-else>本次签到已结束</p>
+        <div v-if="lesson.requiresCode">
+          <button class="soft" :disabled="busy" @click="checkin(!left)">
+            {{ left ? "提前结束签到" : "开启 5 分钟补签" }}
+          </button>
+        </div>
       </div>
       <template v-else>
         <div class="tabs">

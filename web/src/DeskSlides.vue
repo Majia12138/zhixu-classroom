@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, ref, computed, onMounted, onUnmounted, watch } from "vue"
+import { inject, ref, computed, onBeforeUnmount, onMounted, onUnmounted, watch } from "vue"
 import {
   Radio,
   CloudUpload,
@@ -17,13 +17,17 @@ import {
 import SlidePage from "./SlidePage.vue"
 import { root } from "./api"
 const props = defineProps<{ item: any; lesson: any; page: number; follow: boolean }>()
-const emit = defineEmits(["step", "follow", "upload"])
+const emit = defineEmits(["step", "follow", "upload", "expanded"])
 const { teacher, base, online, busy } = inject<any>("course")
 const expanded = ref(false),
   grid = ref(false),
   drawing = ref(false)
-const sheet = ref<HTMLElement>(),
-  panel = ref<HTMLElement>()
+const sheet = ref<HTMLElement>()
+watch(expanded, (v) => emit("expanded", v))
+onBeforeUnmount(() => {
+  if (expanded.value && document.fullscreenElement === document.documentElement)
+    document.exitFullscreen().catch(() => {})
+})
 const lines = ref<Record<number, string[]>>({})
 const strokes = computed(() => lines.value[props.page] || [])
 let pointer: number | null = null
@@ -61,18 +65,18 @@ watch(
 async function expand() {
   if (expanded.value) {
     expanded.value = false
-    if (document.fullscreenElement === panel.value) await document.exitFullscreen()
+    if (document.fullscreenElement === document.documentElement) await document.exitFullscreen()
   } else {
     expanded.value = true
     try {
-      await panel.value?.requestFullscreen()
+      await document.documentElement.requestFullscreen()
     } catch {
       /* A fixed stage still works if browser fullscreen is unavailable. */
     }
   }
 }
 function resize() {
-  expanded.value = document.fullscreenElement === panel.value
+  expanded.value = document.fullscreenElement === document.documentElement
 }
 function onKey(e: KeyboardEvent) {
   if (e.key === "Escape") {
@@ -103,7 +107,7 @@ onUnmounted(() => {
 })
 </script>
 <template>
-  <section class="card player" ref="panel" :class="{ expanded }">
+  <section class="card player" :class="{ expanded }">
     <div class="deck-bar">
       <span class="file-icon">{{ item?.slides ? "PPT" : "讲义" }}</span>
       <h2 class="ellipsis" :title="item?.title || lesson.title">{{ item?.title || lesson.title }}</h2>

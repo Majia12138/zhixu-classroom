@@ -1,3 +1,4 @@
+import { updateBoard } from "./board.js"
 import {
   check,
   allow,
@@ -213,6 +214,20 @@ export function write(g, u, op, p) {
     }
     g.lessons.unshift(l)
     studentIds(g).forEach((uid) => inform(g, uid, "lesson", l.id, "老师已开课 · " + l.title))
+  } else if (op === "stopCheckin" || op === "reopenCheckin") {
+    allow(teacher)
+    const l = live()
+    conflict(l.signCode, "本节没有开启扫码签到")
+    if (op === "stopCheckin") {
+      conflict(l.sign_until > time, "签到已结束")
+      l.sign_until = time
+    } else {
+      conflict(l.sign_until <= time, "签到仍在进行")
+      l.signCode = token(4).toUpperCase()
+      l.sign_until = time + 300
+    }
+  } else if (op === "session") {
+    updateBoard(live(), id, teacher, p)
   } else if (["poll", "vote", "finishPoll"].includes(op)) {
     const l = live()
     const polls = (l.polls ??= [])

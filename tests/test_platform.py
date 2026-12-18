@@ -159,6 +159,12 @@ def test_attendance_draw_race():
     assert s.get(qr).status_code == 403
     act(s, "sign", data, 403)
     act(s, "sign", dict(data, code="INVALID"), 403)
+    act(s, "stopCheckin", data, 403)
+    act(t, "stopCheckin", data)
+    act(s, "sign", dict(data, code=code), 409)
+    act(t, "reopenCheckin", data)
+    act(s, "sign", dict(data, code=code), 403)
+    code = state(t)["live"]["signCode"]
     for user in [s, b, s]:
         act(user, "sign", dict(data, code=code.lower()))
     assert len([r for r in state(t)["live"]["roster"] if r["at"]]) == 2
@@ -209,6 +215,15 @@ def test_presentation_upload_and_sync():
     url = C + "/files/" + pages[0]
     assert s.get(url).status_code == 403
     doc = dict(node="clean", title="计算均值", slides=pages)
+    assert (
+        t.post(C + "/resources", json=dict(doc, slides=pages * 150)).status_code == 200
+    )
+    assert (
+        t.post(
+            C + "/resources", json=dict(doc, slides=pages * 150 + pages[:1])
+        ).status_code
+        == 422
+    )
     assert (
         t.post(C + "/resources", json=dict(doc, slides=["../abc.jpg"])).status_code
         == 422
@@ -379,6 +394,87 @@ def test_private_notices_and_teacher_initiated_message():
     assert not visible(s)[0]["unread"]
     act(s, "reply", dict(thread=tid, text="想复习分组统计"))
     assert visible(t)[0]["unread"] and not visible(b)
+
+
+def test_quiz_release_adaptation_and_moderation():
+    act(t, "start", dict(title="课堂练习"))
+    a = dict(lesson=state(t)["live"]["id"])
+    initial = state(s)["reports"][0]
+    question = dict(
+        a,
+        event="sendQuiz",
+        kind="多选",
+        node="syntax",
+        text="哪些是整数？",
+        choices=["1", "1.5", "2"],
+        correct="02",
+        explain="整型",
+        seconds=60,
+    )
+    act(t, "session", question)
+    answer = dict(a, event="answer", quiz=1, value="20")
+    act(s, "session", answer, 403)
+    for user in [s, b]:
+        act(user, "sign", a)
+    act(s, "session", question, 403)
+    act(t, "session", question, 409)
+    act(s, "session", dict(answer, value="55"), 422)
+    act(s, "session", answer)
+    act(s, "session", answer, 409)
+    q = state(s)["live"]["board"]["quizzes"][0]
+    assert q["mine"] == "02" and not set(q).intersection(
+        ["correct", "explain", "counts", "rows", "answers", "right"]
+    )
+    assert state(t)["live"]["board"]["quizzes"][0]["counts"] == [1, 0, 1]
+    result = dict(a, event="revealQuiz", quiz=1)
+    act(t, "session", result, 409)
+    act(t, "session", dict(result, event="extendQuiz"))
+    act(t, "session", dict(result, event="stopQuiz"))
+    act(b, "session", answer, 409)
+    assert state(s)["reports"][0]["marks"] == initial["marks"]
+    act(t, "session", result)
+    r = state(s)["reports"][0]
+    assert "1 次随堂测验" in r["sources"]["syntax"] and initial["score"] == r["score"]
+    assert "随堂测验" not in state(b)["reports"][0]["sources"]["syntax"]
+    assert "rows" not in state(b)["live"]["board"]["quizzes"][0]
+    act(t, "session", dict(a, event="group", count=2))
+    assert {state(c)["live"]["board"]["myGroup"] for c in [s, b]} == {1, 2}
+    act(s, "session", dict(a, event="post", text="解法"))
+    assert not state(b)["live"]["board"]["posts"]
+    act(t, "session", dict(a, event="sharePost", post=1, anonymous=True))
+    post = state(b)["live"]["board"]["posts"][0]
+    assert "uid" not in post and post["name"] == "匿名同学"
+    act(t, "session", dict(a, event="sharePost", post=0))
+    assert not state(b)["live"]["board"]["posts"]
+    for i, (kind, correct, value) in enumerate(
+        [
+            ("简答", "参考", "说明"),
+            ("判断", "0", "1"),
+            ("填空", "abc", "abc"),
+            ("单选", "0", "1"),
+        ],
+        2,
+    ):
+        act(t, "session", dict(question, kind=kind, correct=correct, seconds=0))
+        act(s, "session", dict(answer, quiz=i, value=value))
+        act(t, "session", dict(result, quiz=i, event="stopQuiz"))
+        act(t, "session", dict(result, quiz=i))
+        if i == 2:
+            assert state(s)["reports"][0]["marks"] == r["marks"]
+    act(t, "end", a)
+    h = state(s)["history"][0]["board"]
+    assert (
+        len(h["quizzes"]) == 5
+        and h["quizzes"][0]["right"] == 0
+        and h["quizzes"][3]["right"] is None
+    )
+    r = state(s)["reports"][0]
+    assert (
+        "3 次随堂测验" in r["sources"]["syntax"]
+        and r["marks"]["syntax"] < 60
+        and not r["plan"][0]["passed"]
+    )
+    assert r["score"] == initial["score"]
 
 
 def test_web_and_mobile_assets(monkeypatch):

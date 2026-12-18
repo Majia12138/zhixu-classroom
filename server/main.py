@@ -531,8 +531,8 @@ async def resource(cid: int, p: dict, u=Depends(identity), db=Depends(database))
     pages = p.get("slides")
     if pages is not None:
         check(
-            not f and isinstance(pages, list) and 1 <= len(pages) <= 80,
-            "课件页数须为 1 至 80",
+            not f and isinstance(pages, list) and 1 <= len(pages) <= 300,
+            "每次同步 1 至 300 页",
         )
         for page in pages:
             check(

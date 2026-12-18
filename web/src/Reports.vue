@@ -3,13 +3,19 @@ import { inject, ref, computed } from "vue"
 import { root, pct, answer } from "./api"
 import { ArrowRight, Download, MessagesSquare, ClipboardList } from "lucide-vue-next"
 const { me, d, cid, teacher, chat, learn, assign, work } = inject<any>("course")
+const desktop = inject<any>("desktop", null)
 const uid = ref(0),
   search = ref(""),
   filter = ref(false)
 const person = computed(() =>
   teacher.value ? d.value.reports.find((a: any) => a.uid === uid.value) : d.value.reports[0],
 )
-const watch = computed(() => d.value.reports.filter((r: any) => r.watch.length || r.missed.length))
+function review(r: any) {
+  return desktop && r.plan.find((p: any) => !p.passed && r.sources?.[p.node]?.includes("随堂测验"))?.node
+}
+const watch = computed(() =>
+  d.value.reports.filter((r: any) => r.watch.length || r.missed.length || review(r)),
+)
 const cohort = computed(() =>
   Object.keys(d.value.nodes)
     .map((k) => {
@@ -53,7 +59,10 @@ const errors = computed(() =>
           {{ filter ? "查看所有学生" : "重点跟进 · " + watch.length }}
         </button>
       </div>
-      <small>同一知识点连续两次低于 60%，或有逾期未交任务，列入跟进名单。</small
+      <small
+        >同一知识点连续两次低于 60%，或有逾期未交任务，列入跟进名单。{{
+          desktop ? "随堂测验公布后，目标路径内掌握度低于 60% 的相关章节也会提示跟进。" : ""
+        }}</small
       ><input v-model="search" placeholder="查找学生" />
       <div
         class="student-row"
@@ -64,11 +73,14 @@ const errors = computed(() =>
         ><span>已交 {{ r.complete }} / {{ r.total }}</span
         ><small class="grow"
           >{{ r.watch.map((k: string) => d.nodes[k][0]).join("、") }}
-          {{ r.missed.length ? "逾期 " + r.missed.length + " 项" : "" }}</small
+          {{ r.missed.length ? "逾期 " + r.missed.length + " 项" : "" }}
+          {{ review(r) ? "随堂巩固 · " + d.nodes[review(r)][0] : "" }}</small
         ><button class="link" @click="chat('学习反馈', r.uid)">私聊</button
         ><button
           class="soft"
-          @click="assign(r.uid, r.watch[0] || r.plan.find((p: any) => !p.passed)?.node || 'group')"
+          @click="
+            assign(r.uid, r.watch[0] || review(r) || r.plan.find((p: any) => !p.passed)?.node || 'group')
+          "
         >
           布置补练
         </button>
@@ -76,7 +88,7 @@ const errors = computed(() =>
     </section>
     <section v-if="teacher && !person" class="card">
       <h2>全班知识点掌握情况</h2>
-      <p>只统计有成绩或诊断记录的学生。按未达标人数排序，可直接给全班布置练习。</p>
+      <p>只统计已有评估记录的学生。按未达标人数排序，可直接给全班布置练习。</p>
       <div class="results muted">
         <span>知识点</span><span>低于 60%</span><span>平均掌握度</span><span class="last">已评估</span>
       </div>
@@ -130,8 +142,12 @@ const errors = computed(() =>
         </p>
         <p v-if="person.missed.length" class="warn">逾期未交 · {{ person.missed.join("、") }}</p>
         <h3>知识点掌握度</h3>
+        <small v-if="desktop">掌握度包含已公布的随堂客观题。变化值只比较正式任务与上次任务或入课诊断。</small>
         <div v-for="(v, k) in person.marks" class="metric">
-          <span>{{ d.nodes[k][0] }}</span>
+          <span
+            >{{ d.nodes[k][0]
+            }}<small v-if="desktop" class="mark-source">{{ person.sources?.[k] }}</small></span
+          >
           <div class="meter"><div :style="{ width: v + '%' }"></div></div>
           <b>{{ v }}%</b
           ><small>{{

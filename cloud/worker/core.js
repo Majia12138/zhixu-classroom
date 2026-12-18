@@ -194,7 +194,7 @@ export function plan(graph, goal, marks) {
       reason:
         marks[node] == null
           ? "尚未评估，先了解基础"
-          : "最近得分 " +
+          : "掌握度 " +
             marks[node] +
             "%" +
             (marks[node] >= 60 ? "，已达到 60% 标准" : "，建议巩固后再进阶"),
